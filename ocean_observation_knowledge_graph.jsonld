@@ -1,0 +1,1509 @@
+{
+  "@context": {
+    "ioos": "https://ioos.noaa.gov/ontology/dataflow#",
+    "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
+    "schema": "https://schema.org/",
+    "stage": "ioos:architecturalStage",
+    "observationStreamType": "ioos:observationStreamType",
+    "uncertaintyFlag": "ioos:hasUncertaintyGap",
+    "modelAssimilationStatus": "ioos:modelAssimilationStatus"
+  },
+  "@id": "ioos:OceanObservationDataFlowKnowledgeGraph",
+  "@type": "schema:Dataset",
+  "schema:name": "IOOS / NOAA End-to-End Ocean Observation Data Flow Knowledge Graph",
+  "entities": [
+    {
+      "@id": "ioos:plat_gliders",
+      "rdfs:label": "Gliders",
+      "stage": "Observation Platforms and Methods",
+      "schema:description": "Autonomous underwater vehicles profiling temperature, salinity, and optical properties across the water column."
+    },
+    {
+      "@id": "ioos:plat_buoys",
+      "rdfs:label": "Buoys and Moorings",
+      "stage": "Observation Platforms and Methods",
+      "schema:description": "Fixed ocean observing stations collecting continuous surface meteorology, wave spectra, currents, and water quality."
+    },
+    {
+      "@id": "ioos:plat_vessel",
+      "rdfs:label": "Vessel Observations",
+      "stage": "Observation Platforms and Methods",
+      "uncertaintyFlag": true,
+      "ioos:gapNote": "Flagged with '?' in architecture: Data routing pathways and standardized ingestion from ships of opportunity / research vessels have coverage gaps.",
+      "schema:description": "Shipboard underway systems and profilers measuring meteorological and oceanographic variables."
+    },
+    {
+      "@id": "ioos:plat_shore",
+      "rdfs:label": "Shore Stations",
+      "stage": "Observation Platforms and Methods",
+      "schema:description": "Coastal fixed stations housing water level gauges, weather stations, HFR antennas, and coastal webcams."
+    },
+    {
+      "@id": "ioos:plat_esp",
+      "rdfs:label": "Environmental Sample Processor",
+      "stage": "Observation Platforms and Methods",
+      "schema:description": "Autonomous electromechanical fluidics instrument for in-situ molecular and toxin detection."
+    },
+    {
+      "@id": "ioos:plat_acoustic",
+      "rdfs:label": "Acoustic Telemetry",
+      "stage": "Observation Platforms and Methods",
+      "schema:description": "Network of acoustic receivers tracking tagged marine animals across regional arrays (OTN/ATN)."
+    },
+    {
+      "@id": "ioos:plat_satellite",
+      "rdfs:label": "Satellite Telemetry",
+      "stage": "Observation Platforms and Methods",
+      "schema:description": "Satellite-linked animal tags and remote telemetry relays transmitting marine megafauna locations."
+    },
+    {
+      "@id": "ioos:plat_citizen",
+      "rdfs:label": "Citizen Science",
+      "stage": "Observation Platforms and Methods",
+      "uncertaintyFlag": true,
+      "ioos:gapNote": "Flagged with '?' in architecture: Integration pathways from community/citizen science observations into national operational hubs remain incomplete.",
+      "schema:description": "Community-contributed coastal, biodiversity, and water quality observations."
+    },
+    {
+      "@id": "ioos:sens_ctd",
+      "rdfs:label": "CTD",
+      "stage": "Observation Sensors",
+      "schema:description": "Conductivity, Temperature, and Depth sensor suite for physical hydrography."
+    },
+    {
+      "@id": "ioos:sens_adcp",
+      "rdfs:label": "ADCP",
+      "stage": "Observation Sensors",
+      "schema:description": "Acoustic Doppler Current Profiler measuring 3D water current velocity profiles."
+    },
+    {
+      "@id": "ioos:sens_hfr",
+      "rdfs:label": "High Frequency Radar",
+      "stage": "Observation Sensors",
+      "schema:description": "Shore-based radar mapping coastal surface current speed and direction over wide areas."
+    },
+    {
+      "@id": "ioos:sens_accel",
+      "rdfs:label": "accelerometer",
+      "stage": "Observation Sensors",
+      "schema:description": "Motion sensor on buoys measuring wave heave, pitch, and roll to derive wave spectra."
+    },
+    {
+      "@id": "ioos:sens_press",
+      "rdfs:label": "pressure sensors",
+      "stage": "Observation Sensors",
+      "schema:description": "Subsurface hydrostatic pressure transducers measuring water depth and wave/surge pressure."
+    },
+    {
+      "@id": "ioos:sens_wls",
+      "rdfs:label": "Water Level Sensors",
+      "stage": "Observation Sensors",
+      "schema:description": "Acoustic, microwave, or bubbler tide gauges measuring coastal water level."
+    },
+    {
+      "@id": "ioos:sens_webcam",
+      "rdfs:label": "Webcams",
+      "stage": "Observation Sensors",
+      "schema:description": "Coastal optical cameras monitoring shoreline conditions, waves, and inundation."
+    },
+    {
+      "@id": "ioos:sens_met",
+      "rdfs:label": "Meteorological sensors",
+      "stage": "Observation Sensors",
+      "schema:description": "Anemometers, barometers, thermistors, hygrometers, and rain gauges."
+    },
+    {
+      "@id": "ioos:sens_optical",
+      "rdfs:label": "Optical Sensors",
+      "stage": "Observation Sensors",
+      "schema:description": "Fluorometers and transmissometers measuring chlorophyll-a, CDOM, and optical backscatter."
+    },
+    {
+      "@id": "ioos:sens_wq",
+      "rdfs:label": "Water Quality sensors",
+      "stage": "Observation Sensors",
+      "schema:description": "Biogeochemical sensors measuring dissolved oxygen, pH, pCO2, and nutrient concentrations."
+    },
+    {
+      "@id": "ioos:sens_ifcb",
+      "rdfs:label": "Imaging FlowCytobot",
+      "stage": "Observation Sensors",
+      "schema:description": "Automated submersible imaging flow cytometer capturing high-resolution phytoplankton imagery."
+    },
+    {
+      "@id": "ioos:sens_edna",
+      "rdfs:label": "eDNA sensor",
+      "stage": "Observation Sensors",
+      "uncertaintyFlag": true,
+      "ioos:gapNote": "Flagged with '?' in architecture: Automated environmental DNA sensor streams and standardized metadata pipelines are emerging/partially connected.",
+      "schema:description": "Environmental DNA samplers detecting marine biodiversity from trace genetic material."
+    },
+    {
+      "@id": "ioos:sens_pam",
+      "rdfs:label": "PAM sensor / Hydrophone",
+      "stage": "Observation Sensors",
+      "uncertaintyFlag": true,
+      "ioos:gapNote": "Flagged with '?' in architecture: Passive Acoustic Monitoring (PAM) standardization and real-time operational routing have active gaps.",
+      "schema:description": "Passive acoustic monitoring hydrophones recording ocean soundscapes and marine mammal vocalizations."
+    },
+    {
+      "@id": "ioos:sens_tag",
+      "rdfs:label": "Transmitter/Tag",
+      "stage": "Observation Sensors",
+      "schema:description": "Acoustic or satellite telemetry tags attached to marine organisms."
+    },
+    {
+      "@id": "ioos:var_temp",
+      "rdfs:label": "Temperature",
+      "stage": "Observation Variables",
+      "schema:description": "In-situ seawater temperature across surface and water column profiles."
+    },
+    {
+      "@id": "ioos:var_sal",
+      "rdfs:label": "Salinity",
+      "stage": "Observation Variables",
+      "schema:description": "Practical salinity derived from conductivity and temperature."
+    },
+    {
+      "@id": "ioos:var_depth",
+      "rdfs:label": "Water depth",
+      "stage": "Observation Variables",
+      "schema:description": "Hydrostatic depth of observation or bathymetric water column depth."
+    },
+    {
+      "@id": "ioos:var_cur_spd",
+      "rdfs:label": "Current speed",
+      "stage": "Observation Variables",
+      "schema:description": "Magnitude of horizontal ocean current velocity."
+    },
+    {
+      "@id": "ioos:var_cur_dir",
+      "rdfs:label": "Current direction",
+      "stage": "Observation Variables",
+      "schema:description": "Compass heading toward which ocean currents flow."
+    },
+    {
+      "@id": "ioos:var_wave_ht",
+      "rdfs:label": "Wave height",
+      "stage": "Observation Variables",
+      "schema:description": "Significant wave height derived from surface elevation time series."
+    },
+    {
+      "@id": "ioos:var_wave_per",
+      "rdfs:label": "Wave period",
+      "stage": "Observation Variables",
+      "schema:description": "Dominant or average time interval between successive wave crests."
+    },
+    {
+      "@id": "ioos:var_wave_dir",
+      "rdfs:label": "Wave direction",
+      "stage": "Observation Variables",
+      "schema:description": "Mean direction from which surface gravity waves propagate."
+    },
+    {
+      "@id": "ioos:var_wave_spd",
+      "rdfs:label": "Wave speed",
+      "stage": "Observation Variables",
+      "schema:description": "Phase or group propagation speed of ocean surface waves."
+    },
+    {
+      "@id": "ioos:var_press",
+      "rdfs:label": "Pressure",
+      "stage": "Observation Variables",
+      "schema:description": "Atmospheric barometric pressure or subsurface hydrostatic water pressure."
+    },
+    {
+      "@id": "ioos:var_wlevel",
+      "rdfs:label": "Water level",
+      "stage": "Observation Variables",
+      "schema:description": "Tidal and non-tidal coastal water surface elevation relative to datum."
+    },
+    {
+      "@id": "ioos:var_co2",
+      "rdfs:label": "CO2",
+      "stage": "Observation Variables",
+      "schema:description": "Atmospheric or dissolved carbon dioxide concentration."
+    },
+    {
+      "@id": "ioos:var_wind_spd",
+      "rdfs:label": "Wind speed",
+      "stage": "Observation Variables",
+      "schema:description": "Near-surface horizontal wind velocity magnitude."
+    },
+    {
+      "@id": "ioos:var_wind_dir",
+      "rdfs:label": "Wind direction",
+      "stage": "Observation Variables",
+      "schema:description": "Direction from which near-surface wind blows."
+    },
+    {
+      "@id": "ioos:var_air_temp",
+      "rdfs:label": "Air temperature",
+      "stage": "Observation Variables",
+      "schema:description": "Near-surface marine atmospheric temperature."
+    },
+    {
+      "@id": "ioos:var_humidity",
+      "rdfs:label": "Humidity",
+      "stage": "Observation Variables",
+      "schema:description": "Relative or specific atmospheric moisture content above the sea surface."
+    },
+    {
+      "@id": "ioos:var_precip",
+      "rdfs:label": "Precipitation",
+      "stage": "Observation Variables",
+      "schema:description": "Liquid or solid atmospheric water deposition rate."
+    },
+    {
+      "@id": "ioos:var_opt_back",
+      "rdfs:label": "Optical backscatter",
+      "stage": "Observation Variables",
+      "schema:description": "Particulate optical backscattering coefficient proxy for suspended sediment/plankton."
+    },
+    {
+      "@id": "ioos:var_chloro",
+      "rdfs:label": "Chlorophyll concentration",
+      "stage": "Observation Variables",
+      "schema:description": "Proxy for phytoplankton biomass derived from fluorescence or absorption."
+    },
+    {
+      "@id": "ioos:var_do",
+      "rdfs:label": "Dissolved oxygen",
+      "stage": "Observation Variables",
+      "schema:description": "Concentration of molecular oxygen dissolved in seawater."
+    },
+    {
+      "@id": "ioos:var_ph",
+      "rdfs:label": "pH",
+      "stage": "Observation Variables",
+      "schema:description": "Seawater acidity/alkalinity measure critical for ocean acidification tracking."
+    },
+    {
+      "@id": "ioos:var_pco2",
+      "rdfs:label": "PCO2",
+      "stage": "Observation Variables",
+      "schema:description": "Partial pressure of carbon dioxide in surface seawater."
+    },
+    {
+      "@id": "ioos:var_cdom",
+      "rdfs:label": "CDOM",
+      "stage": "Observation Variables",
+      "schema:description": "Colored Dissolved Organic Matter concentration."
+    },
+    {
+      "@id": "ioos:var_nutrients",
+      "rdfs:label": "Nutrients",
+      "stage": "Observation Variables",
+      "schema:description": "Dissolved inorganic nitrate, nitrite, phosphate, and silicate concentrations."
+    },
+    {
+      "@id": "ioos:var_toxins",
+      "rdfs:label": "Toxins",
+      "stage": "Observation Variables",
+      "schema:description": "Harmful algal bloom biotoxins (e.g., domoic acid, saxitoxin)."
+    },
+    {
+      "@id": "ioos:var_biodiv",
+      "rdfs:label": "Biodiversity metrics",
+      "stage": "Observation Variables",
+      "schema:description": "Species presence, richness, and community composition from IFCB, eDNA, and visual surveys."
+    },
+    {
+      "@id": "ioos:var_soundscape",
+      "rdfs:label": "Soundscape metrics",
+      "stage": "Observation Variables",
+      "schema:description": "Ambient ocean acoustic power spectral density and biological/anthropogenic sound indices."
+    },
+    {
+      "@id": "ioos:var_animal_loc",
+      "rdfs:label": "Animal location",
+      "stage": "Observation Variables",
+      "schema:description": "Geolocated detections and movement tracks of tagged marine species."
+    },
+    {
+      "@id": "ioos:ep_nccf",
+      "rdfs:label": "NCCF",
+      "stage": "Entry Points",
+      "ioos:subgroup": "Feeds / processing",
+      "schema:description": "NOAA Cloud Computing Framework ingesting high-frequency radar and satellite data streams."
+    },
+    {
+      "@id": "ioos:ep_ndbc",
+      "rdfs:label": "NDBC",
+      "stage": "Entry Points",
+      "ioos:subgroup": "Feeds / processing",
+      "schema:description": "National Data Buoy Center processing real-time buoy, coastal station, and glider feeds."
+    },
+    {
+      "@id": "ioos:ep_cdip",
+      "rdfs:label": "CDIP",
+      "stage": "Entry Points",
+      "ioos:subgroup": "Feeds / processing",
+      "schema:description": "Coastal Data Information Program specializing in directional wave buoy data processing."
+    },
+    {
+      "@id": "ioos:ep_erddap",
+      "rdfs:label": "ERDDAP",
+      "stage": "Entry Points",
+      "ioos:subgroup": "Data servers / storage",
+      "schema:description": "Environmental Research Division's Data Access Program serving standardized gridded and tabular oceanographic datasets."
+    },
+    {
+      "@id": "ioos:ep_s3",
+      "rdfs:label": "S3",
+      "stage": "Entry Points",
+      "ioos:subgroup": "Data servers / storage",
+      "schema:description": "Cloud object storage buckets hosting webcam imagery, raw files, and cloud-optimized datasets."
+    },
+    {
+      "@id": "ioos:hub_gts",
+      "rdfs:label": "GTS",
+      "stage": "Transport Hubs",
+      "schema:description": "WMO Global Telecommunication System distributing real-time meteorological and oceanographic observations globally."
+    },
+    {
+      "@id": "ioos:gw_awips",
+      "rdfs:label": "AWIPS",
+      "stage": "Gateways & Services",
+      "schema:description": "Advanced Weather Interactive Processing System used by NWS forecasters."
+    },
+    {
+      "@id": "ioos:gw_ncep_tanks",
+      "rdfs:label": "NCEP Data Tanks",
+      "stage": "Gateways & Services",
+      "schema:description": "Operational staging repositories feeding National Centers for Environmental Prediction numerical models."
+    },
+    {
+      "@id": "ioos:gw_ncep_nco",
+      "rdfs:label": "NCEP/NCO",
+      "stage": "Gateways & Services",
+      "schema:description": "NCEP Central Operations managing real-time operational model data ingestion and execution."
+    },
+    {
+      "@id": "ioos:gw_nws_tg",
+      "rdfs:label": "NWS Telecom Gateway",
+      "stage": "Gateways & Services",
+      "schema:description": "National Weather Service Telecommunication Gateway routing operational weather and ocean messages."
+    },
+    {
+      "@id": "ioos:gw_ncei",
+      "rdfs:label": "NCEI",
+      "stage": "Gateways & Services",
+      "schema:description": "NOAA National Centers for Environmental Information providing long-term archival stewardship."
+    },
+    {
+      "@id": "ioos:gw_ncbi",
+      "rdfs:label": "NCBI",
+      "stage": "Gateways & Services",
+      "schema:description": "National Center for Biotechnology Information archiving marine eDNA and genetic sequence records."
+    },
+    {
+      "@id": "ioos:gw_webcoos",
+      "rdfs:label": "WebCOOS website/API",
+      "stage": "Gateways & Services",
+      "schema:description": "Webcams for Coastal Observations and Operational Support portal and API."
+    },
+    {
+      "@id": "ioos:gw_obis",
+      "rdfs:label": "OBIS",
+      "stage": "Gateways & Services",
+      "schema:description": "Ocean Biodiversity Information System global open-access marine biogeographic database."
+    },
+    {
+      "@id": "ioos:gw_gbif",
+      "rdfs:label": "GBIF",
+      "stage": "Gateways & Services",
+      "schema:description": "Global Biodiversity Information Facility aggregating species occurrence records."
+    },
+    {
+      "@id": "ioos:gw_wfos",
+      "rdfs:label": "WFOs",
+      "stage": "Gateways & Services",
+      "schema:description": "NWS Weather Forecast Offices issuing local marine and coastal hazards warnings."
+    },
+    {
+      "@id": "ioos:gw_hads",
+      "rdfs:label": "HADS",
+      "stage": "Gateways & Services",
+      "schema:description": "Hydrometeorological Automated Data System acquiring GOES satellite DCP water level and weather data."
+    },
+    {
+      "@id": "ioos:gw_obis_node",
+      "rdfs:label": "OBIS node",
+      "stage": "Gateways & Services",
+      "schema:description": "Regional IOOS/OBIS data node standardizing biological observations into Darwin Core."
+    },
+    {
+      "@id": "ioos:mod_eccofs",
+      "rdfs:label": "ECCOFS",
+      "stage": "Models",
+      "modelAssimilationStatus": "Some obs reaching",
+      "schema:description": "East Coast Community Ocean Forecast System (Yellow: some observations reaching model assimilation)."
+    },
+    {
+      "@id": "ioos:mod_rtofs",
+      "rdfs:label": "RTOFS",
+      "stage": "Models",
+      "modelAssimilationStatus": "Some obs reaching",
+      "schema:description": "Real-Time Ocean Forecast System global eddy-resolving ocean model (Yellow: some observations reaching)."
+    },
+    {
+      "@id": "ioos:mod_nos_ofs",
+      "rdfs:label": "NOS OFS",
+      "stage": "Models",
+      "modelAssimilationStatus": "Some obs reaching",
+      "schema:description": "National Ocean Service Operational Forecast Systems for estuaries and ports (Yellow: some observations reaching)."
+    },
+    {
+      "@id": "ioos:mod_necofs",
+      "rdfs:label": "NECOFS",
+      "stage": "Models",
+      "modelAssimilationStatus": "Some obs reaching",
+      "schema:description": "Northeast Coastal Ocean Forecast System (Yellow: some observations reaching)."
+    },
+    {
+      "@id": "ioos:mod_hab",
+      "rdfs:label": "HAB forecasts",
+      "stage": "Models",
+      "modelAssimilationStatus": "Some obs reaching",
+      "schema:description": "Harmful Algal Bloom operational forecast models (Yellow: some observations reaching)."
+    },
+    {
+      "@id": "ioos:mod_espc",
+      "rdfs:label": "ESPC",
+      "stage": "Models",
+      "modelAssimilationStatus": "Some obs reaching",
+      "schema:description": "Earth System Prediction Capability coupled ocean-atmosphere modeling (Yellow: some observations reaching)."
+    },
+    {
+      "@id": "ioos:mod_stofs",
+      "rdfs:label": "STOFS",
+      "stage": "Models",
+      "modelAssimilationStatus": "Obs not reaching",
+      "schema:description": "Surge and Tide Operational Forecast System (Red: target observations currently not reaching model)."
+    },
+    {
+      "@id": "ioos:mod_ww3",
+      "rdfs:label": "WW3/SWAN",
+      "stage": "Models",
+      "modelAssimilationStatus": "Obs not reaching",
+      "schema:description": "WAVEWATCH III / Simulating Waves Nearshore wave models (Red: target observations currently not reaching model)."
+    },
+    {
+      "@id": "ioos:mod_mom6",
+      "rdfs:label": "MOM6",
+      "stage": "Models",
+      "modelAssimilationStatus": "Obs not reaching",
+      "schema:description": "Modular Ocean Model version 6 next-generation ocean component (Red: target observations currently not reaching model)."
+    },
+    {
+      "@id": "ioos:prod_nwps",
+      "rdfs:label": "NWPS",
+      "stage": "Products",
+      "schema:description": "Nearshore Wave Prediction System providing high-resolution coastal wave guidance."
+    },
+    {
+      "@id": "ioos:prod_cora",
+      "rdfs:label": "CORA",
+      "stage": "Products",
+      "schema:description": "Coastal Ocean Reanalysis product."
+    },
+    {
+      "@id": "ioos:prod_coastwatch",
+      "rdfs:label": "CoastWatch",
+      "stage": "Products",
+      "schema:description": "NOAA CoastWatch satellite and ocean data products for coastal decision makers."
+    },
+    {
+      "@id": "ioos:prod_cid",
+      "rdfs:label": "Coastal Inundation Dashboard",
+      "stage": "Products",
+      "schema:description": "Real-time coastal flooding and water level visualization product."
+    },
+    {
+      "@id": "ioos:prod_ioos_map",
+      "rdfs:label": "IOOS Sensor Map / Model Viewer",
+      "stage": "Products",
+      "schema:description": "Integrated Ocean Observing System interactive map aggregating real-time sensors and model outputs."
+    },
+    {
+      "@id": "ioos:prod_nodd",
+      "rdfs:label": "NODD",
+      "stage": "Products",
+      "schema:description": "NOAA Open Data Dissemination program providing cloud-native public access to NOAA datasets."
+    },
+    {
+      "@id": "ioos:prod_erma",
+      "rdfs:label": "ERMA",
+      "stage": "Products",
+      "schema:description": "Environmental Response Management Application for spill response and marine incident mapping."
+    }
+  ],
+  "triples": [
+    {
+      "subject": "ioos:plat_gliders",
+      "predicate": "ioos:carriesSensor",
+      "object": "ioos:sens_ctd",
+      "observationStreamType": "Gliders"
+    },
+    {
+      "subject": "ioos:plat_gliders",
+      "predicate": "ioos:carriesSensor",
+      "object": "ioos:sens_adcp",
+      "observationStreamType": "Gliders"
+    },
+    {
+      "subject": "ioos:plat_gliders",
+      "predicate": "ioos:carriesSensor",
+      "object": "ioos:sens_optical",
+      "observationStreamType": "Gliders"
+    },
+    {
+      "subject": "ioos:plat_gliders",
+      "predicate": "ioos:carriesSensor",
+      "object": "ioos:sens_wq",
+      "observationStreamType": "Gliders"
+    },
+    {
+      "subject": "ioos:plat_gliders",
+      "predicate": "ioos:carriesSensor",
+      "object": "ioos:sens_pam",
+      "observationStreamType": "Gliders"
+    },
+    {
+      "subject": "ioos:plat_buoys",
+      "predicate": "ioos:mountsSensor",
+      "object": "ioos:sens_ctd",
+      "observationStreamType": "Buoys and Moorings"
+    },
+    {
+      "subject": "ioos:plat_buoys",
+      "predicate": "ioos:mountsSensor",
+      "object": "ioos:sens_adcp",
+      "observationStreamType": "Buoys and Moorings"
+    },
+    {
+      "subject": "ioos:plat_buoys",
+      "predicate": "ioos:mountsSensor",
+      "object": "ioos:sens_accel",
+      "observationStreamType": "Buoys and Moorings"
+    },
+    {
+      "subject": "ioos:plat_buoys",
+      "predicate": "ioos:mountsSensor",
+      "object": "ioos:sens_press",
+      "observationStreamType": "Buoys and Moorings"
+    },
+    {
+      "subject": "ioos:plat_buoys",
+      "predicate": "ioos:mountsSensor",
+      "object": "ioos:sens_met",
+      "observationStreamType": "Buoys and Moorings"
+    },
+    {
+      "subject": "ioos:plat_buoys",
+      "predicate": "ioos:mountsSensor",
+      "object": "ioos:sens_optical",
+      "observationStreamType": "Buoys and Moorings"
+    },
+    {
+      "subject": "ioos:plat_buoys",
+      "predicate": "ioos:mountsSensor",
+      "object": "ioos:sens_wq",
+      "observationStreamType": "Buoys and Moorings"
+    },
+    {
+      "subject": "ioos:plat_buoys",
+      "predicate": "ioos:mountsSensor",
+      "object": "ioos:sens_pam",
+      "observationStreamType": "Buoys and Moorings"
+    },
+    {
+      "subject": "ioos:plat_vessel",
+      "predicate": "ioos:deploysSensor",
+      "object": "ioos:sens_ctd",
+      "observationStreamType": "Vessel Observations"
+    },
+    {
+      "subject": "ioos:plat_vessel",
+      "predicate": "ioos:deploysSensor",
+      "object": "ioos:sens_adcp",
+      "observationStreamType": "Vessel Observations"
+    },
+    {
+      "subject": "ioos:plat_vessel",
+      "predicate": "ioos:deploysSensor",
+      "object": "ioos:sens_met",
+      "observationStreamType": "Vessel Observations"
+    },
+    {
+      "subject": "ioos:plat_vessel",
+      "predicate": "ioos:deploysSensor",
+      "object": "ioos:sens_wq",
+      "observationStreamType": "Vessel Observations"
+    },
+    {
+      "subject": "ioos:plat_vessel",
+      "predicate": "ioos:deploysSensor",
+      "object": "ioos:sens_ifcb",
+      "observationStreamType": "Vessel Observations"
+    },
+    {
+      "subject": "ioos:plat_shore",
+      "predicate": "ioos:hostsSensor",
+      "object": "ioos:sens_hfr",
+      "observationStreamType": "HFR"
+    },
+    {
+      "subject": "ioos:plat_shore",
+      "predicate": "ioos:hostsSensor",
+      "object": "ioos:sens_wls",
+      "observationStreamType": "Water Level Sensors"
+    },
+    {
+      "subject": "ioos:plat_shore",
+      "predicate": "ioos:hostsSensor",
+      "object": "ioos:sens_webcam",
+      "observationStreamType": "Webcams"
+    },
+    {
+      "subject": "ioos:plat_shore",
+      "predicate": "ioos:hostsSensor",
+      "object": "ioos:sens_met",
+      "observationStreamType": "Platform/Sensor Link"
+    },
+    {
+      "subject": "ioos:plat_shore",
+      "predicate": "ioos:hostsSensor",
+      "object": "ioos:sens_wq",
+      "observationStreamType": "Platform/Sensor Link"
+    },
+    {
+      "subject": "ioos:plat_esp",
+      "predicate": "ioos:integratesSensor",
+      "object": "ioos:sens_ifcb",
+      "observationStreamType": "Platform/Sensor Link"
+    },
+    {
+      "subject": "ioos:plat_esp",
+      "predicate": "ioos:integratesSensor",
+      "object": "ioos:sens_edna",
+      "observationStreamType": "eDNA"
+    },
+    {
+      "subject": "ioos:plat_esp",
+      "predicate": "ioos:integratesSensor",
+      "object": "ioos:sens_wq",
+      "observationStreamType": "Platform/Sensor Link"
+    },
+    {
+      "subject": "ioos:plat_acoustic",
+      "predicate": "ioos:tracksSensor",
+      "object": "ioos:sens_tag",
+      "observationStreamType": "Acoustic Telemetry"
+    },
+    {
+      "subject": "ioos:plat_acoustic",
+      "predicate": "ioos:usesSensor",
+      "object": "ioos:sens_pam",
+      "observationStreamType": "PAM"
+    },
+    {
+      "subject": "ioos:plat_satellite",
+      "predicate": "ioos:relaysSensor",
+      "object": "ioos:sens_tag",
+      "observationStreamType": "Satellite Telemetry"
+    },
+    {
+      "subject": "ioos:plat_citizen",
+      "predicate": "ioos:contributesVia",
+      "object": "ioos:sens_webcam",
+      "observationStreamType": "Citizen Science"
+    },
+    {
+      "subject": "ioos:plat_citizen",
+      "predicate": "ioos:contributesVia",
+      "object": "ioos:sens_edna",
+      "observationStreamType": "Citizen Science"
+    },
+    {
+      "subject": "ioos:plat_citizen",
+      "predicate": "ioos:contributesVia",
+      "object": "ioos:sens_wq",
+      "observationStreamType": "Citizen Science"
+    },
+    {
+      "subject": "ioos:sens_ctd",
+      "predicate": "ioos:measures",
+      "object": "ioos:var_temp",
+      "observationStreamType": "Platform/Sensor Link"
+    },
+    {
+      "subject": "ioos:sens_ctd",
+      "predicate": "ioos:measures",
+      "object": "ioos:var_sal",
+      "observationStreamType": "Platform/Sensor Link"
+    },
+    {
+      "subject": "ioos:sens_ctd",
+      "predicate": "ioos:measures",
+      "object": "ioos:var_depth",
+      "observationStreamType": "Platform/Sensor Link"
+    },
+    {
+      "subject": "ioos:sens_adcp",
+      "predicate": "ioos:measures",
+      "object": "ioos:var_cur_spd",
+      "observationStreamType": "Platform/Sensor Link"
+    },
+    {
+      "subject": "ioos:sens_adcp",
+      "predicate": "ioos:measures",
+      "object": "ioos:var_cur_dir",
+      "observationStreamType": "Platform/Sensor Link"
+    },
+    {
+      "subject": "ioos:sens_hfr",
+      "predicate": "ioos:measures",
+      "object": "ioos:var_cur_spd",
+      "observationStreamType": "HFR"
+    },
+    {
+      "subject": "ioos:sens_hfr",
+      "predicate": "ioos:measures",
+      "object": "ioos:var_cur_dir",
+      "observationStreamType": "HFR"
+    },
+    {
+      "subject": "ioos:sens_accel",
+      "predicate": "ioos:measures",
+      "object": "ioos:var_wave_ht",
+      "observationStreamType": "Platform/Sensor Link"
+    },
+    {
+      "subject": "ioos:sens_accel",
+      "predicate": "ioos:measures",
+      "object": "ioos:var_wave_per",
+      "observationStreamType": "Platform/Sensor Link"
+    },
+    {
+      "subject": "ioos:sens_accel",
+      "predicate": "ioos:measures",
+      "object": "ioos:var_wave_dir",
+      "observationStreamType": "Platform/Sensor Link"
+    },
+    {
+      "subject": "ioos:sens_accel",
+      "predicate": "ioos:measures",
+      "object": "ioos:var_wave_spd",
+      "observationStreamType": "Platform/Sensor Link"
+    },
+    {
+      "subject": "ioos:sens_press",
+      "predicate": "ioos:measures",
+      "object": "ioos:var_press",
+      "observationStreamType": "Platform/Sensor Link"
+    },
+    {
+      "subject": "ioos:sens_press",
+      "predicate": "ioos:measures",
+      "object": "ioos:var_depth",
+      "observationStreamType": "Platform/Sensor Link"
+    },
+    {
+      "subject": "ioos:sens_wls",
+      "predicate": "ioos:measures",
+      "object": "ioos:var_wlevel",
+      "observationStreamType": "Water Level Sensors"
+    },
+    {
+      "subject": "ioos:sens_webcam",
+      "predicate": "ioos:derives",
+      "object": "ioos:var_wave_ht",
+      "observationStreamType": "Webcams"
+    },
+    {
+      "subject": "ioos:sens_webcam",
+      "predicate": "ioos:derives",
+      "object": "ioos:var_wlevel",
+      "observationStreamType": "Webcams"
+    },
+    {
+      "subject": "ioos:sens_webcam",
+      "predicate": "ioos:observes",
+      "object": "ioos:var_biodiv",
+      "observationStreamType": "Webcams"
+    },
+    {
+      "subject": "ioos:sens_met",
+      "predicate": "ioos:measures",
+      "object": "ioos:var_co2",
+      "observationStreamType": "Platform/Sensor Link"
+    },
+    {
+      "subject": "ioos:sens_met",
+      "predicate": "ioos:measures",
+      "object": "ioos:var_wind_spd",
+      "observationStreamType": "Platform/Sensor Link"
+    },
+    {
+      "subject": "ioos:sens_met",
+      "predicate": "ioos:measures",
+      "object": "ioos:var_wind_dir",
+      "observationStreamType": "Platform/Sensor Link"
+    },
+    {
+      "subject": "ioos:sens_met",
+      "predicate": "ioos:measures",
+      "object": "ioos:var_air_temp",
+      "observationStreamType": "Platform/Sensor Link"
+    },
+    {
+      "subject": "ioos:sens_met",
+      "predicate": "ioos:measures",
+      "object": "ioos:var_humidity",
+      "observationStreamType": "Platform/Sensor Link"
+    },
+    {
+      "subject": "ioos:sens_met",
+      "predicate": "ioos:measures",
+      "object": "ioos:var_precip",
+      "observationStreamType": "Platform/Sensor Link"
+    },
+    {
+      "subject": "ioos:sens_met",
+      "predicate": "ioos:measures",
+      "object": "ioos:var_press",
+      "observationStreamType": "Platform/Sensor Link"
+    },
+    {
+      "subject": "ioos:sens_optical",
+      "predicate": "ioos:measures",
+      "object": "ioos:var_opt_back",
+      "observationStreamType": "Platform/Sensor Link"
+    },
+    {
+      "subject": "ioos:sens_optical",
+      "predicate": "ioos:measures",
+      "object": "ioos:var_chloro",
+      "observationStreamType": "Platform/Sensor Link"
+    },
+    {
+      "subject": "ioos:sens_optical",
+      "predicate": "ioos:measures",
+      "object": "ioos:var_cdom",
+      "observationStreamType": "Platform/Sensor Link"
+    },
+    {
+      "subject": "ioos:sens_wq",
+      "predicate": "ioos:measures",
+      "object": "ioos:var_do",
+      "observationStreamType": "Platform/Sensor Link"
+    },
+    {
+      "subject": "ioos:sens_wq",
+      "predicate": "ioos:measures",
+      "object": "ioos:var_ph",
+      "observationStreamType": "Platform/Sensor Link"
+    },
+    {
+      "subject": "ioos:sens_wq",
+      "predicate": "ioos:measures",
+      "object": "ioos:var_pco2",
+      "observationStreamType": "Platform/Sensor Link"
+    },
+    {
+      "subject": "ioos:sens_wq",
+      "predicate": "ioos:measures",
+      "object": "ioos:var_cdom",
+      "observationStreamType": "Platform/Sensor Link"
+    },
+    {
+      "subject": "ioos:sens_wq",
+      "predicate": "ioos:measures",
+      "object": "ioos:var_nutrients",
+      "observationStreamType": "Platform/Sensor Link"
+    },
+    {
+      "subject": "ioos:sens_wq",
+      "predicate": "ioos:measures",
+      "object": "ioos:var_toxins",
+      "observationStreamType": "Platform/Sensor Link"
+    },
+    {
+      "subject": "ioos:sens_ifcb",
+      "predicate": "ioos:classifies",
+      "object": "ioos:var_biodiv",
+      "observationStreamType": "Platform/Sensor Link"
+    },
+    {
+      "subject": "ioos:sens_ifcb",
+      "predicate": "ioos:detects",
+      "object": "ioos:var_toxins",
+      "observationStreamType": "Platform/Sensor Link"
+    },
+    {
+      "subject": "ioos:sens_edna",
+      "predicate": "ioos:identifies",
+      "object": "ioos:var_biodiv",
+      "observationStreamType": "eDNA"
+    },
+    {
+      "subject": "ioos:sens_pam",
+      "predicate": "ioos:quantifies",
+      "object": "ioos:var_soundscape",
+      "observationStreamType": "PAM"
+    },
+    {
+      "subject": "ioos:sens_pam",
+      "predicate": "ioos:detects",
+      "object": "ioos:var_biodiv",
+      "observationStreamType": "PAM"
+    },
+    {
+      "subject": "ioos:sens_tag",
+      "predicate": "ioos:transmits",
+      "object": "ioos:var_animal_loc",
+      "observationStreamType": "Acoustic Telemetry"
+    },
+    {
+      "subject": "ioos:sens_tag",
+      "predicate": "ioos:profiles",
+      "object": "ioos:var_temp",
+      "observationStreamType": "Satellite Telemetry"
+    },
+    {
+      "subject": "ioos:var_cur_spd",
+      "predicate": "ioos:routesVia",
+      "object": "ioos:ep_nccf",
+      "observationStreamType": "HFR",
+      "rdfs:label": "HFR DAC"
+    },
+    {
+      "subject": "ioos:var_cur_dir",
+      "predicate": "ioos:routesVia",
+      "object": "ioos:ep_nccf",
+      "observationStreamType": "HFR",
+      "rdfs:label": "HFR DAC"
+    },
+    {
+      "subject": "ioos:var_temp",
+      "predicate": "ioos:ingestsInto",
+      "object": "ioos:ep_ndbc",
+      "observationStreamType": "Buoys and Moorings"
+    },
+    {
+      "subject": "ioos:var_sal",
+      "predicate": "ioos:ingestsInto",
+      "object": "ioos:ep_ndbc",
+      "observationStreamType": "Buoys and Moorings"
+    },
+    {
+      "subject": "ioos:var_wind_spd",
+      "predicate": "ioos:ingestsInto",
+      "object": "ioos:ep_ndbc",
+      "observationStreamType": "Buoys and Moorings"
+    },
+    {
+      "subject": "ioos:var_wind_dir",
+      "predicate": "ioos:ingestsInto",
+      "object": "ioos:ep_ndbc",
+      "observationStreamType": "Buoys and Moorings"
+    },
+    {
+      "subject": "ioos:var_air_temp",
+      "predicate": "ioos:ingestsInto",
+      "object": "ioos:ep_ndbc",
+      "observationStreamType": "Buoys and Moorings"
+    },
+    {
+      "subject": "ioos:var_press",
+      "predicate": "ioos:ingestsInto",
+      "object": "ioos:ep_ndbc",
+      "observationStreamType": "Buoys and Moorings"
+    },
+    {
+      "subject": "ioos:var_wave_ht",
+      "predicate": "ioos:ingestsInto",
+      "object": "ioos:ep_ndbc",
+      "observationStreamType": "Buoys and Moorings"
+    },
+    {
+      "subject": "ioos:var_wave_per",
+      "predicate": "ioos:ingestsInto",
+      "object": "ioos:ep_ndbc",
+      "observationStreamType": "Buoys and Moorings"
+    },
+    {
+      "subject": "ioos:var_wave_ht",
+      "predicate": "ioos:ingestsInto",
+      "object": "ioos:ep_cdip",
+      "observationStreamType": "Buoys and Moorings"
+    },
+    {
+      "subject": "ioos:var_wave_per",
+      "predicate": "ioos:ingestsInto",
+      "object": "ioos:ep_cdip",
+      "observationStreamType": "Buoys and Moorings"
+    },
+    {
+      "subject": "ioos:var_wave_dir",
+      "predicate": "ioos:ingestsInto",
+      "object": "ioos:ep_cdip",
+      "observationStreamType": "Buoys and Moorings"
+    },
+    {
+      "subject": "ioos:var_wave_spd",
+      "predicate": "ioos:ingestsInto",
+      "object": "ioos:ep_cdip",
+      "observationStreamType": "Buoys and Moorings"
+    },
+    {
+      "subject": "ioos:var_temp",
+      "predicate": "ioos:routesVia",
+      "object": "ioos:ep_erddap",
+      "observationStreamType": "Gliders",
+      "rdfs:label": "Glider DAC"
+    },
+    {
+      "subject": "ioos:var_sal",
+      "predicate": "ioos:routesVia",
+      "object": "ioos:ep_erddap",
+      "observationStreamType": "Gliders",
+      "rdfs:label": "Glider DAC"
+    },
+    {
+      "subject": "ioos:var_depth",
+      "predicate": "ioos:routesVia",
+      "object": "ioos:ep_erddap",
+      "observationStreamType": "Gliders",
+      "rdfs:label": "Glider DAC"
+    },
+    {
+      "subject": "ioos:var_chloro",
+      "predicate": "ioos:routesVia",
+      "object": "ioos:ep_erddap",
+      "observationStreamType": "Gliders",
+      "rdfs:label": "Glider DAC"
+    },
+    {
+      "subject": "ioos:var_do",
+      "predicate": "ioos:routesVia",
+      "object": "ioos:ep_erddap",
+      "observationStreamType": "Gliders",
+      "rdfs:label": "Glider DAC"
+    },
+    {
+      "subject": "ioos:var_wlevel",
+      "predicate": "ioos:streamsTo",
+      "object": "ioos:ep_erddap",
+      "observationStreamType": "Water Level Sensors",
+      "rdfs:label": "Coastal Obs only"
+    },
+    {
+      "subject": "ioos:var_ph",
+      "predicate": "ioos:streamsTo",
+      "object": "ioos:ep_erddap",
+      "observationStreamType": "Buoys and Moorings"
+    },
+    {
+      "subject": "ioos:var_pco2",
+      "predicate": "ioos:streamsTo",
+      "object": "ioos:ep_erddap",
+      "observationStreamType": "Buoys and Moorings"
+    },
+    {
+      "subject": "ioos:var_nutrients",
+      "predicate": "ioos:streamsTo",
+      "object": "ioos:ep_erddap",
+      "observationStreamType": "Buoys and Moorings"
+    },
+    {
+      "subject": "ioos:var_toxins",
+      "predicate": "ioos:streamsTo",
+      "object": "ioos:ep_erddap",
+      "observationStreamType": "Buoys and Moorings"
+    },
+    {
+      "subject": "ioos:var_cur_spd",
+      "predicate": "ioos:streamsTo",
+      "object": "ioos:ep_erddap",
+      "observationStreamType": "Vessel Observations"
+    },
+    {
+      "subject": "ioos:var_wave_ht",
+      "predicate": "ioos:storesRawIn",
+      "object": "ioos:ep_s3",
+      "observationStreamType": "Webcams"
+    },
+    {
+      "subject": "ioos:var_animal_loc",
+      "predicate": "ioos:routesVia",
+      "object": "ioos:gw_obis_node",
+      "observationStreamType": "Acoustic Telemetry",
+      "rdfs:label": "OTN"
+    },
+    {
+      "subject": "ioos:var_animal_loc",
+      "predicate": "ioos:routesVia",
+      "object": "ioos:ep_erddap",
+      "observationStreamType": "Satellite Telemetry",
+      "rdfs:label": "ATN DAC"
+    },
+    {
+      "subject": "ioos:var_animal_loc",
+      "predicate": "ioos:routesVia",
+      "object": "ioos:gw_obis_node",
+      "observationStreamType": "Satellite Telemetry",
+      "rdfs:label": "ATN DAC"
+    },
+    {
+      "subject": "ioos:var_biodiv",
+      "predicate": "ioos:publishesTo",
+      "object": "ioos:gw_obis_node",
+      "observationStreamType": "eDNA"
+    },
+    {
+      "subject": "ioos:var_biodiv",
+      "predicate": "ioos:archivesSequenceIn",
+      "object": "ioos:gw_ncbi",
+      "observationStreamType": "eDNA"
+    },
+    {
+      "subject": "ioos:var_soundscape",
+      "predicate": "ioos:publishesTo",
+      "object": "ioos:ep_erddap",
+      "observationStreamType": "PAM"
+    },
+    {
+      "subject": "ioos:var_soundscape",
+      "predicate": "ioos:archivesAudioIn",
+      "object": "ioos:gw_ncei",
+      "observationStreamType": "PAM"
+    },
+    {
+      "subject": "ioos:var_biodiv",
+      "predicate": "ioos:contributesTo",
+      "object": "ioos:gw_obis_node",
+      "observationStreamType": "Citizen Science"
+    },
+    {
+      "subject": "ioos:ep_nccf",
+      "predicate": "ioos:transfersTo",
+      "object": "ioos:ep_ndbc",
+      "observationStreamType": "HFR",
+      "rdfs:label": "via S3 bucket transfer"
+    },
+    {
+      "subject": "ioos:ep_ndbc",
+      "predicate": "ioos:disseminatesTo",
+      "object": "ioos:hub_gts",
+      "observationStreamType": "Buoys and Moorings"
+    },
+    {
+      "subject": "ioos:ep_ndbc",
+      "predicate": "ioos:disseminatesTo",
+      "object": "ioos:hub_gts",
+      "observationStreamType": "Gliders"
+    },
+    {
+      "subject": "ioos:ep_cdip",
+      "predicate": "ioos:disseminatesTo",
+      "object": "ioos:hub_gts",
+      "observationStreamType": "Buoys and Moorings",
+      "rdfs:label": "Wave"
+    },
+    {
+      "subject": "ioos:ep_ndbc",
+      "predicate": "ioos:transmitsTo",
+      "object": "ioos:gw_nws_tg",
+      "observationStreamType": "Buoys and Moorings",
+      "rdfs:label": "Wave"
+    },
+    {
+      "subject": "ioos:ep_ndbc",
+      "predicate": "ioos:transmitsTo",
+      "object": "ioos:gw_nws_tg",
+      "observationStreamType": "HFR"
+    },
+    {
+      "subject": "ioos:ep_cdip",
+      "predicate": "ioos:transmitsTo",
+      "object": "ioos:gw_nws_tg",
+      "observationStreamType": "Buoys and Moorings"
+    },
+    {
+      "subject": "ioos:ep_ndbc",
+      "predicate": "ioos:archivesIn",
+      "object": "ioos:gw_ncei",
+      "observationStreamType": "Buoys and Moorings"
+    },
+    {
+      "subject": "ioos:ep_erddap",
+      "predicate": "ioos:feedsOperational",
+      "object": "ioos:ep_ndbc",
+      "observationStreamType": "Gliders",
+      "rdfs:label": "Glider & Satellite"
+    },
+    {
+      "subject": "ioos:ep_erddap",
+      "predicate": "ioos:feedsOperational",
+      "object": "ioos:ep_ndbc",
+      "observationStreamType": "Satellite Telemetry",
+      "rdfs:label": "Glider & Satellite"
+    },
+    {
+      "subject": "ioos:ep_erddap",
+      "predicate": "ioos:archivesIn",
+      "object": "ioos:gw_ncei",
+      "observationStreamType": "Gliders"
+    },
+    {
+      "subject": "ioos:ep_erddap",
+      "predicate": "ioos:archivesIn",
+      "object": "ioos:gw_ncei",
+      "observationStreamType": "eDNA"
+    },
+    {
+      "subject": "ioos:ep_erddap",
+      "predicate": "ioos:syncsMetadata",
+      "object": "ioos:gw_ncbi",
+      "observationStreamType": "eDNA"
+    },
+    {
+      "subject": "ioos:ep_erddap",
+      "predicate": "ioos:servesTo",
+      "object": "ioos:gw_obis",
+      "observationStreamType": "eDNA"
+    },
+    {
+      "subject": "ioos:ep_erddap",
+      "predicate": "ioos:servesTo",
+      "object": "ioos:gw_gbif",
+      "observationStreamType": "eDNA"
+    },
+    {
+      "subject": "ioos:ep_erddap",
+      "predicate": "ioos:alerts",
+      "object": "ioos:gw_wfos",
+      "observationStreamType": "Water Level Sensors"
+    },
+    {
+      "subject": "ioos:ep_erddap",
+      "predicate": "ioos:exchangesWith",
+      "object": "ioos:gw_hads",
+      "observationStreamType": "Water Level Sensors"
+    },
+    {
+      "subject": "ioos:ep_erddap",
+      "predicate": "ioos:feedsNode",
+      "object": "ioos:gw_obis_node",
+      "observationStreamType": "Satellite Telemetry"
+    },
+    {
+      "subject": "ioos:ep_erddap",
+      "predicate": "ioos:powersProduct",
+      "object": "ioos:prod_cid",
+      "observationStreamType": "Water Level Sensors"
+    },
+    {
+      "subject": "ioos:ep_erddap",
+      "predicate": "ioos:powersProduct",
+      "object": "ioos:prod_ioos_map",
+      "observationStreamType": "Platform/Sensor Link"
+    },
+    {
+      "subject": "ioos:ep_s3",
+      "predicate": "ioos:servesStreamsTo",
+      "object": "ioos:gw_webcoos",
+      "observationStreamType": "Webcams"
+    },
+    {
+      "subject": "ioos:hub_gts",
+      "predicate": "ioos:routesTo",
+      "object": "ioos:gw_awips",
+      "observationStreamType": "Buoys and Moorings"
+    },
+    {
+      "subject": "ioos:hub_gts",
+      "predicate": "ioos:routesTo",
+      "object": "ioos:gw_ncep_tanks",
+      "observationStreamType": "Gliders"
+    },
+    {
+      "subject": "ioos:hub_gts",
+      "predicate": "ioos:routesTo",
+      "object": "ioos:gw_ncep_tanks",
+      "observationStreamType": "Buoys and Moorings"
+    },
+    {
+      "subject": "ioos:gw_nws_tg",
+      "predicate": "ioos:forwardsTo",
+      "object": "ioos:gw_ncep_nco",
+      "observationStreamType": "Buoys and Moorings"
+    },
+    {
+      "subject": "ioos:gw_nws_tg",
+      "predicate": "ioos:forwardsTo",
+      "object": "ioos:gw_ncep_nco",
+      "observationStreamType": "HFR"
+    },
+    {
+      "subject": "ioos:gw_nws_tg",
+      "predicate": "ioos:forwardsTo",
+      "object": "ioos:gw_ncep_nco",
+      "observationStreamType": "Gliders"
+    },
+    {
+      "subject": "ioos:gw_ncep_nco",
+      "predicate": "ioos:populates",
+      "object": "ioos:gw_ncep_tanks",
+      "observationStreamType": "HFR",
+      "rdfs:label": "Wave HFR"
+    },
+    {
+      "subject": "ioos:gw_ncep_nco",
+      "predicate": "ioos:populates",
+      "object": "ioos:gw_ncep_tanks",
+      "observationStreamType": "Buoys and Moorings"
+    },
+    {
+      "subject": "ioos:gw_ncep_nco",
+      "predicate": "ioos:populates",
+      "object": "ioos:gw_ncep_tanks",
+      "observationStreamType": "Gliders"
+    },
+    {
+      "subject": "ioos:gw_hads",
+      "predicate": "ioos:relaysGaugesTo",
+      "object": "ioos:gw_nws_tg",
+      "observationStreamType": "Water Level Sensors"
+    },
+    {
+      "subject": "ioos:gw_obis_node",
+      "predicate": "ioos:publishesDarwinCore",
+      "object": "ioos:gw_obis",
+      "observationStreamType": "Acoustic Telemetry"
+    },
+    {
+      "subject": "ioos:gw_obis_node",
+      "predicate": "ioos:publishesDarwinCore",
+      "object": "ioos:gw_gbif",
+      "observationStreamType": "Satellite Telemetry"
+    },
+    {
+      "subject": "ioos:gw_obis_node",
+      "predicate": "ioos:archivesBiodiversity",
+      "object": "ioos:gw_ncei",
+      "observationStreamType": "eDNA"
+    },
+    {
+      "subject": "ioos:gw_ncep_tanks",
+      "predicate": "ioos:assimilatesInto",
+      "object": "ioos:mod_eccofs",
+      "observationStreamType": "Gliders"
+    },
+    {
+      "subject": "ioos:gw_ncep_tanks",
+      "predicate": "ioos:assimilatesInto",
+      "object": "ioos:mod_rtofs",
+      "observationStreamType": "Gliders"
+    },
+    {
+      "subject": "ioos:gw_ncep_tanks",
+      "predicate": "ioos:assimilatesInto",
+      "object": "ioos:mod_nos_ofs",
+      "observationStreamType": "Water Level Sensors"
+    },
+    {
+      "subject": "ioos:gw_ncep_tanks",
+      "predicate": "ioos:assimilatesInto",
+      "object": "ioos:mod_necofs",
+      "observationStreamType": "HFR"
+    },
+    {
+      "subject": "ioos:gw_ncep_tanks",
+      "predicate": "ioos:feedsForecast",
+      "object": "ioos:mod_hab",
+      "observationStreamType": "Buoys and Moorings"
+    },
+    {
+      "subject": "ioos:gw_ncep_tanks",
+      "predicate": "ioos:assimilatesInto",
+      "object": "ioos:mod_espc",
+      "observationStreamType": "Buoys and Moorings"
+    },
+    {
+      "subject": "ioos:gw_awips",
+      "predicate": "ioos:drivesGuidance",
+      "object": "ioos:prod_nwps",
+      "observationStreamType": "Buoys and Moorings"
+    },
+    {
+      "subject": "ioos:gw_ncei",
+      "predicate": "ioos:suppliesReanalysis",
+      "object": "ioos:prod_cora",
+      "observationStreamType": "Platform/Sensor Link"
+    },
+    {
+      "subject": "ioos:gw_ncei",
+      "predicate": "ioos:publishesOpenData",
+      "object": "ioos:prod_nodd",
+      "observationStreamType": "Platform/Sensor Link"
+    },
+    {
+      "subject": "ioos:gw_webcoos",
+      "predicate": "ioos:embedsFeedsIn",
+      "object": "ioos:prod_ioos_map",
+      "observationStreamType": "Webcams"
+    },
+    {
+      "subject": "ioos:gw_obis",
+      "predicate": "ioos:providesLayersTo",
+      "object": "ioos:prod_erma",
+      "observationStreamType": "eDNA"
+    },
+    {
+      "subject": "ioos:mod_nos_ofs",
+      "predicate": "ioos:forcesWavesIn",
+      "object": "ioos:prod_nwps",
+      "observationStreamType": "Water Level Sensors"
+    },
+    {
+      "subject": "ioos:mod_nos_ofs",
+      "predicate": "ioos:feedsSurgeIn",
+      "object": "ioos:prod_cid",
+      "observationStreamType": "Water Level Sensors"
+    },
+    {
+      "subject": "ioos:mod_rtofs",
+      "predicate": "ioos:integratesWith",
+      "object": "ioos:prod_coastwatch",
+      "observationStreamType": "Gliders"
+    },
+    {
+      "subject": "ioos:mod_eccofs",
+      "predicate": "ioos:visualizedIn",
+      "object": "ioos:prod_ioos_map",
+      "observationStreamType": "Gliders"
+    },
+    {
+      "subject": "ioos:mod_hab",
+      "predicate": "ioos:visualizedIn",
+      "object": "ioos:prod_ioos_map",
+      "observationStreamType": "Buoys and Moorings"
+    },
+    {
+      "subject": "ioos:mod_espc",
+      "predicate": "ioos:disseminatedVia",
+      "object": "ioos:prod_nodd",
+      "observationStreamType": "Platform/Sensor Link"
+    },
+    {
+      "subject": "ioos:mod_nos_ofs",
+      "predicate": "ioos:supportsResponseIn",
+      "object": "ioos:prod_erma",
+      "observationStreamType": "Water Level Sensors"
+    }
+  ]
+}
