@@ -1,0 +1,2071 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IOOS / NOAA Ocean Observation Knowledge Graph</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- D3.js v7 -->
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Custom scrollbar for sidebars and tables */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.4);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(71, 85, 105, 0.7);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.9);
+    }
+
+    /* Subtle dot grid background for graph canvas */
+    .graph-bg-dark {
+      background-color: #0b1120;
+      background-image: radial-gradient(#1e293b 1.25px, transparent 1.25px);
+      background-size: 24px 24px;
+    }
+    .graph-bg-light {
+      background-color: #f8fafc;
+      background-image: radial-gradient(#cbd5e1 1.25px, transparent 1.25px);
+      background-size: 24px 24px;
+    }
+
+    /* Pulse animation for gap/alert highlights */
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); opacity: 0.9; }
+      70% { transform: scale(1.18); opacity: 0; }
+      100% { transform: scale(0.95); opacity: 0; }
+    }
+    .pulse-ring {
+      animation: pulseRing 2s infinite cubic-bezier(0.4, 0, 0.6, 1);
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+
+    /* Smooth transitions for nodes and links */
+    .kg-link {
+      transition: opacity 0.25s ease, stroke-width 0.2s ease;
+    }
+    .kg-node {
+      transition: opacity 0.25s ease;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased overflow-hidden h-screen flex flex-col select-none">
+
+  <!-- TOP NAVIGATION HEADER -->
+  <header class="h-14 border-b border-slate-800 bg-slate-900/95 backdrop-blur-md px-4 flex items-center justify-between gap-3 z-30 shrink-0">
+    <!-- Brand & Title -->
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20 shrink-0">
+        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <circle cx="6" cy="6" r="2.5" />
+          <circle cx="18" cy="6" r="2.5" />
+          <circle cx="12" cy="18" r="2.5" />
+          <path stroke-linecap="round" d="M8.2 7.2L10.8 15.8M15.8 7.2L13.2 15.8M8.5 6h7" />
+        </svg>
+      </div>
+      <div class="truncate">
+        <h1 class="text-sm sm:text-base font-bold tracking-tight text-slate-100 truncate">
+          Ocean Observation Data Flow Knowledge Graph
+        </h1>
+        <p class="text-[11px] text-slate-400 hidden sm:block truncate">
+          End-to-End Semantic Lineage: Platforms &rarr; Sensors &rarr; Variables &rarr; Hubs &rarr; Models &rarr; Products
+        </p>
+      </div>
+    </div>
+
+    <!-- Center View Switcher (Graph vs Triples Explorer) -->
+    <div class="flex items-center bg-slate-800/90 p-1 rounded-xl border border-slate-700/70 shrink-0">
+      <button id="tab-graph-btn" onclick="switchMainView('graph')"
+        class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-sky-600 text-white shadow-sm flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+        </svg>
+        <span>Graph Canvas</span>
+      </button>
+      <button id="tab-triples-btn" onclick="switchMainView('triples')"
+        class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-300 hover:text-white flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10" />
+        </svg>
+        <span>Triples &amp; JSON-LD</span>
+        <span id="triple-badge-count" class="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-slate-700 text-slate-200 font-mono">0</span>
+      </button>
+    </div>
+
+    <!-- Right Quick Actions -->
+    <div class="flex items-center gap-2 shrink-0">
+      <!-- Layout Toggle (Hierarchical Columns vs Force-Directed) -->
+      <div id="layout-switcher" class="hidden md:flex items-center bg-slate-800/80 p-1 rounded-xl border border-slate-700/70">
+        <button id="btn-layout-hierarchical" onclick="setGraphLayout('hierarchical')"
+          class="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-700 text-sky-300 shadow-sm transition-all">
+          8-Stage Columns
+        </button>
+        <button id="btn-layout-force" onclick="setGraphLayout('force')"
+          class="px-2.5 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-200 transition-all">
+          Force Network
+        </button>
+      </div>
+
+      <!-- Export Dropdown / Button -->
+      <button onclick="exportJSONLD()" title="Download Semantic Knowledge Graph as JSON-LD"
+        class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 flex items-center gap-1.5 transition-colors">
+        <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
+        </svg>
+        <span class="hidden lg:inline">JSON-LD</span>
+      </button>
+
+      <!-- Toggle Left Sidebar on Mobile -->
+      <button onclick="toggleLeftSidebar()" class="lg:hidden p-2 rounded-xl bg-slate-800 border border-slate-700 text-slate-300">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 4h18M3 12h18M3 20h18" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE BODY -->
+  <div class="flex-1 flex overflow-hidden relative">
+
+    <!-- LEFT SIDEBAR: SEARCH, DIAGNOSTIC TOGGLES, STAGE FILTERS & OBSERVATION TYPE LEGEND -->
+    <aside id="left-sidebar"
+      class="w-72 sm:w-80 bg-slate-900/95 border-r border-slate-800 flex flex-col z-20 shrink-0 transition-transform duration-200 absolute lg:static inset-y-0 left-0 -translate-x-full lg:translate-x-0">
+      
+      <!-- Search & Quick Diagnostics -->
+      <div class="p-3.5 border-b border-slate-800 space-y-3">
+        <!-- Node Search Input -->
+        <div class="relative">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="11" cy="11" r="8" />
+            <path stroke-linecap="round" d="M21 21l-4.35-4.35" />
+          </svg>
+          <input id="node-search-input" type="text" placeholder="Search platforms, sensors, models..."
+            oninput="handleSearch(this.value)"
+            class="w-full bg-slate-950/90 border border-slate-700/80 focus:border-sky-500 rounded-xl pl-9 pr-8 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none transition-colors" />
+          <button id="clear-search-btn" onclick="clearSearch()" class="hidden absolute right-2.5 top-2 text-slate-400 hover:text-white text-xs">
+            &times;
+          </button>
+        </div>
+
+        <!-- Mobile Layout Switcher -->
+        <div class="flex md:hidden items-center bg-slate-950 p-1 rounded-xl border border-slate-800">
+          <button id="btn-layout-hierarchical-mob" onclick="setGraphLayout('hierarchical')"
+            class="flex-1 py-1 rounded-lg text-xs font-medium bg-slate-800 text-sky-300">
+            8-Stage Columns
+          </button>
+          <button id="btn-layout-force-mob" onclick="setGraphLayout('force')"
+            class="flex-1 py-1 rounded-lg text-xs font-medium text-slate-400">
+            Force Network
+          </button>
+        </div>
+
+        <!-- Diagnostic Highlight Toggles -->
+        <div class="space-y-1.5">
+          <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Diagnostic Overlays</div>
+          
+          <button id="toggle-gaps-btn" onclick="toggleDiagnostic('gaps')"
+            class="w-full flex items-center justify-between px-2.5 py-2 rounded-xl border border-slate-800 bg-slate-950/60 hover:border-amber-500/50 text-xs transition-all">
+            <span class="flex items-center gap-2">
+              <span class="w-4 h-4 rounded-full bg-rose-500/20 border border-rose-500 text-rose-400 font-bold text-[10px] flex items-center justify-center">?</span>
+              <span class="text-slate-200 font-medium">Gaps / Uncertainties (?)</span>
+            </span>
+            <span id="badge-gaps" class="px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-800 text-slate-400">OFF</span>
+          </button>
+
+          <button id="toggle-blocked-models-btn" onclick="toggleDiagnostic('blockedModels')"
+            class="w-full flex items-center justify-between px-2.5 py-2 rounded-xl border border-slate-800 bg-slate-950/60 hover:border-rose-500/50 text-xs transition-all">
+            <span class="flex items-center gap-2">
+              <span class="w-3 h-3 rounded-sm bg-rose-400/80 border border-rose-300"></span>
+              <span class="text-slate-200 font-medium">Models Not Receiving Obs</span>
+            </span>
+            <span id="badge-blocked" class="px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-800 text-slate-400">OFF</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Scrollable Filter Lists -->
+      <div class="flex-1 overflow-y-auto p-3.5 space-y-5">
+        
+        <!-- Observation Type Legend (Edge Filters) -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Arrow Color = Observation Type</span>
+            <div class="flex gap-1.5">
+              <button onclick="setAllObsTypes(true)" class="text-[10px] text-sky-400 hover:underline">All</button>
+              <span class="text-slate-600 text-[10px]">|</span>
+              <button onclick="setAllObsTypes(false)" class="text-[10px] text-slate-400 hover:underline">None</button>
+            </div>
+          </div>
+          <div id="obs-type-legend" class="space-y-1">
+            <!-- Populated dynamically via JS -->
+          </div>
+        </div>
+
+        <!-- Stage / Category Filters -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Architectural Stages (8)</span>
+            <button onclick="resetStageFilter()" class="text-[10px] text-sky-400 hover:underline">Show All</button>
+          </div>
+          <div id="stage-filter-list" class="space-y-1">
+            <!-- Populated dynamically via JS -->
+          </div>
+        </div>
+
+        <!-- Model Status Legend -->
+        <div class="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800/90 space-y-1.5">
+          <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Model Assimilation Status</div>
+          <div class="flex items-center gap-2 text-xs text-slate-300">
+            <span class="w-3 h-3 rounded bg-[#fde68a] border border-amber-500 shrink-0"></span>
+            <span>Yellow = Some obs reaching</span>
+          </div>
+          <div class="flex items-center gap-2 text-xs text-slate-300">
+            <span class="w-3 h-3 rounded bg-[#fca5a5] border border-rose-500 shrink-0"></span>
+            <span>Red = Obs not reaching</span>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Footer Reset Button -->
+      <div class="p-3 border-t border-slate-800 bg-slate-900">
+        <button onclick="resetAllFilters()"
+          class="w-full py-1.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 transition-colors flex items-center justify-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          <span>Reset View &amp; Filters</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- CENTER STAGE: GRAPH CANVAS OR TRIPLES EXPLORER -->
+    <main class="flex-1 relative overflow-hidden flex flex-col">
+
+      <!-- VIEW 1: INTERACTIVE SVG KNOWLEDGE GRAPH -->
+      <div id="view-graph" class="flex-1 relative graph-bg-dark overflow-hidden">
+        <!-- SVG Canvas -->
+        <svg id="kg-svg" class="w-full h-full block"></svg>
+
+        <!-- Floating Canvas Toolbar (Bottom Left) -->
+        <div class="absolute bottom-4 left-4 flex items-center gap-1.5 bg-slate-900/90 backdrop-blur-md border border-slate-700/80 p-1.5 rounded-xl shadow-xl z-10">
+          <button onclick="zoomBy(1.25)" title="Zoom In" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-300 hover:text-white transition-colors">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
+          </button>
+          <button onclick="zoomBy(0.8)" title="Zoom Out" class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-300 hover:text-white transition-colors">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M5 12h14"/></svg>
+          </button>
+          <button onclick="fitGraphToScreen()" title="Fit Entire Graph" class="px-2.5 py-1 rounded-lg hover:bg-slate-800 text-xs font-medium text-slate-300 hover:text-white transition-colors">
+            Fit View
+          </button>
+          <div class="h-4 w-[1px] bg-slate-700 mx-0.5"></div>
+          <button id="toggle-edge-labels-btn" onclick="toggleEdgeLabels()" class="px-2.5 py-1 rounded-lg bg-slate-800 text-sky-300 text-xs font-medium transition-colors">
+            Edge Labels: ON
+          </button>
+        </div>
+
+        <!-- Floating Selection Pill (Top Center) -->
+        <div id="selection-banner" class="hidden absolute top-3 left-1/2 -translate-x-1/2 bg-slate-900/95 backdrop-blur-md border border-sky-500/50 px-3.5 py-1.5 rounded-full shadow-lg z-10 flex items-center gap-3 text-xs">
+          <span class="flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-sky-400 animate-ping"></span>
+            <span class="text-slate-300">Lineage Focus:</span>
+            <strong id="selection-banner-name" class="text-white font-semibold">Node</strong>
+          </span>
+          <span id="selection-banner-stats" class="text-slate-400 font-mono text-[11px]">0 in / 0 out</span>
+          <button onclick="clearSelection()" class="text-slate-400 hover:text-white font-semibold pl-1 border-l border-slate-700">
+            Clear &times;
+          </button>
+        </div>
+
+        <!-- Hover Tooltip -->
+        <div id="hover-tooltip" class="pointer-events-none fixed hidden z-50 bg-slate-900/95 border border-slate-700 px-3 py-2 rounded-xl shadow-2xl text-xs max-w-xs backdrop-blur-md">
+          <div id="tooltip-title" class="font-bold text-white"></div>
+          <div id="tooltip-sub" class="text-[11px] text-slate-400 mt-0.5"></div>
+          <div id="tooltip-meta" class="text-[11px] text-sky-300 mt-1 font-mono"></div>
+        </div>
+      </div>
+
+      <!-- VIEW 2: SEMANTIC TRIPLES & JSON-LD EXPLORER -->
+      <div id="view-triples" class="hidden flex-1 flex flex-col bg-slate-950 overflow-hidden">
+        <!-- Explorer Controls Bar -->
+        <div class="p-4 border-b border-slate-800 bg-slate-900/60 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3 flex-wrap">
+            <div class="relative w-64 sm:w-80">
+              <input id="triple-search-input" type="text" placeholder="Filter triples (Subject, Predicate, Object, Type)..."
+                oninput="renderTriplesTable()"
+                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-sky-500" />
+            </div>
+            <select id="triple-type-filter" onchange="renderTriplesTable()"
+              class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-sky-500">
+              <option value="ALL">All Observation Types</option>
+            </select>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <span id="triples-showing-label" class="text-xs text-slate-400 mr-2 font-mono">Showing 0 triples</span>
+            <button onclick="exportCSV()"
+              class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 flex items-center gap-1.5 transition-colors">
+              <span>Export CSV</span>
+            </button>
+            <button onclick="exportJSONLD()"
+              class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-xs font-semibold text-white flex items-center gap-1.5 transition-colors shadow-sm">
+              <span>Download JSON-LD</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Split Pane: Triples Table & Live JSON-LD Preview -->
+        <div class="flex-1 grid grid-cols-1 lg:grid-cols-3 overflow-hidden">
+          <!-- Triples Table (2/3 width on desktop) -->
+          <div class="lg:col-span-2 overflow-auto border-r border-slate-800">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="bg-slate-900 sticky top-0 z-10 border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
+                <tr>
+                  <th class="py-2.5 px-4">Subject (Source)</th>
+                  <th class="py-2.5 px-3">Predicate / Label</th>
+                  <th class="py-2.5 px-4">Object (Target)</th>
+                  <th class="py-2.5 px-3">Obs Stream Type</th>
+                </tr>
+              </thead>
+              <tbody id="triples-table-body" class="divide-y divide-slate-800/60">
+                <!-- Populated dynamically -->
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Live JSON-LD / Turtle Schema Preview (1/3 width) -->
+          <div class="hidden lg:flex flex-col bg-slate-950 overflow-hidden">
+            <div class="px-4 py-2.5 border-b border-slate-800 bg-slate-900/80 flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-300 font-mono">schema.jsonld (Preview)</span>
+              <button onclick="copyJSONLDToClipboard()" id="copy-json-btn"
+                class="text-[11px] px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-sky-400 font-medium">
+                Copy JSON-LD
+              </button>
+            </div>
+            <pre id="jsonld-preview-box" class="flex-1 p-4 overflow-auto text-[11px] font-mono text-emerald-300/90 leading-relaxed select-text"></pre>
+          </div>
+        </div>
+      </div>
+
+    </main>
+
+    <!-- RIGHT INSPECTOR PANEL: NODE DETAILS & SEMANTIC TRIPLES -->
+    <aside id="right-inspector"
+      class="w-80 sm:w-96 bg-slate-900/95 border-l border-slate-800 flex flex-col z-20 shrink-0 transition-transform duration-200 absolute lg:static inset-y-0 right-0 translate-x-full lg:translate-x-0">
+      
+      <!-- Inspector Header -->
+      <div class="p-4 border-b border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300">Entity Inspector</h2>
+        </div>
+        <button onclick="closeInspectorMobile()" class="lg:hidden text-slate-400 hover:text-white text-sm px-2">
+          &times;
+        </button>
+      </div>
+
+      <!-- Empty State (When no node is selected) -->
+      <div id="inspector-empty" class="flex-1 flex flex-col items-center justify-center p-6 text-center">
+        <div class="w-12 h-12 rounded-2xl bg-slate-800/80 border border-slate-700 flex items-center justify-center text-slate-400 mb-3">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5" />
+          </svg>
+        </div>
+        <h3 class="text-sm font-semibold text-slate-200">Select Any Node to Inspect</h3>
+        <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">
+          Click any platform, sensor, variable, hub, model, or product in the graph to trace its upstream data sources, downstream consumers, and semantic RDF triples.
+        </p>
+
+        <!-- Quick Graph Summary Metrics -->
+        <div class="w-full mt-6 grid grid-cols-2 gap-2.5 text-left">
+          <div class="p-3 rounded-xl bg-slate-950/80 border border-slate-800">
+            <div class="text-[10px] uppercase text-slate-500 font-semibold">Total Entities</div>
+            <div id="stat-total-nodes" class="text-lg font-bold text-white font-mono mt-0.5">0</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-950/80 border border-slate-800">
+            <div class="text-[10px] uppercase text-slate-500 font-semibold">Semantic Triples</div>
+            <div id="stat-total-edges" class="text-lg font-bold text-sky-400 font-mono mt-0.5">0</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-950/80 border border-slate-800">
+            <div class="text-[10px] uppercase text-slate-500 font-semibold">Flagged Gaps (?)</div>
+            <div id="stat-gap-nodes" class="text-lg font-bold text-amber-400 font-mono mt-0.5">4</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-950/80 border border-slate-800">
+            <div class="text-[10px] uppercase text-slate-500 font-semibold">Blocked Models</div>
+            <div id="stat-blocked-models" class="text-lg font-bold text-rose-400 font-mono mt-0.5">3</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Active Node Inspector Content -->
+      <div id="inspector-content" class="hidden flex-1 overflow-y-auto p-4 space-y-5">
+        <!-- Entity Title & Stage Badge -->
+        <div>
+          <div class="flex items-center gap-2 flex-wrap mb-1.5">
+            <span id="insp-stage-badge" class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-sky-500/20 text-sky-300 border border-sky-500/30">
+              Stage
+            </span>
+            <span id="insp-subgroup-badge" class="hidden px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-800 text-slate-300 border border-slate-700">
+              Subgroup
+            </span>
+          </div>
+          <h3 id="insp-title" class="text-lg font-bold text-white leading-snug">Node Name</h3>
+          <p id="insp-uri" class="text-[11px] font-mono text-slate-400 mt-0.5 truncate">ioos:EntityName</p>
+        </div>
+
+        <!-- Status / Alert Callout Box (for ? flags or Model status) -->
+        <div id="insp-status-box" class="hidden p-3 rounded-xl border text-xs space-y-1">
+          <div id="insp-status-title" class="font-bold flex items-center gap-1.5"></div>
+          <p id="insp-status-desc" class="text-[11px] opacity-90 leading-relaxed"></p>
+        </div>
+
+        <!-- Description / Semantic Role -->
+        <div class="p-3 rounded-xl bg-slate-950/80 border border-slate-800/90 space-y-1">
+          <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Architectural Role</div>
+          <p id="insp-desc" class="text-xs text-slate-300 leading-relaxed"></p>
+        </div>
+
+        <!-- Upstream Inputs (Incoming Triples) -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+              <span>&larr; Upstream Inputs</span>
+            </span>
+            <span id="insp-in-count" class="px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-slate-800 text-slate-300">0</span>
+          </div>
+          <div id="insp-in-list" class="space-y-1.5">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+        <!-- Downstream Outputs (Outgoing Triples) -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-sky-400 flex items-center gap-1.5">
+              <span>Downstream Outputs &rarr;</span>
+            </span>
+            <span id="insp-out-count" class="px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-slate-800 text-slate-300">0</span>
+          </div>
+          <div id="insp-out-list" class="space-y-1.5">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+      </div>
+
+    </aside>
+
+  </div>
+
+  <!-- TOAST NOTIFICATION BANNER -->
+  <div id="toast-msg" class="fixed bottom-5 right-5 z-50 hidden bg-slate-800 border border-slate-600 text-white px-4 py-2.5 rounded-xl shadow-2xl text-xs font-medium flex items-center gap-2">
+    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+    <span id="toast-text">Notification</span>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. ONTOLOGY & KNOWLEDGE GRAPH DATA MODEL (Extracted from IOOS Diagram)
+    // =========================================================================
+
+    const STAGES = [
+      { id: 1, name: "Observation Platforms and Methods", short: "1. Platforms & Methods", headerColor: "#b87a9e", textColor: "#ffffff" },
+      { id: 2, name: "Observation Sensors", short: "2. Observation Sensors", headerColor: "#93b079", textColor: "#ffffff" },
+      { id: 3, name: "Observation Variables", short: "3. Observation Variables", headerColor: "#a2b5c8", textColor: "#0f172a" },
+      { id: 4, name: "Entry Points", short: "4. Entry Points", headerColor: "#386cb0", textColor: "#ffffff" },
+      { id: 5, name: "Transport Hubs", short: "5. Transport Hubs", headerColor: "#386cb0", textColor: "#ffffff" },
+      { id: 6, name: "Gateways & Services", short: "6. Gateways & Services", headerColor: "#386cb0", textColor: "#ffffff" },
+      { id: 7, name: "Models", short: "7. Models", headerColor: "#2563eb", textColor: "#ffffff" },
+      { id: 8, name: "Products", short: "8. Products", headerColor: "#7e57a5", textColor: "#ffffff" }
+    ];
+
+    // Observation Types matching the diagram's legend colors
+    const OBS_TYPES = {
+      gliders:    { id: "gliders",    label: "Gliders",              color: "#ef4444" }, // Red
+      buoys:      { id: "buoys",      label: "Buoys and Moorings",   color: "#22c55e" }, // Green
+      vessel:     { id: "vessel",     label: "Vessel Observations",  color: "#06b6d4" }, // Cyan/Teal
+      waterlevel: { id: "waterlevel", label: "Water Level Sensors",  color: "#f97316" }, // Orange
+      hfr:        { id: "hfr",        label: "HFR",                  color: "#9333ea" }, // Purple
+      webcams:    { id: "webcams",    label: "Webcams",              color: "#ec4899" }, // Magenta/Pink
+      acoustic:   { id: "acoustic",   label: "Acoustic Telemetry",   color: "#eab308" }, // Yellow/Gold
+      satellite:  { id: "satellite",  label: "Satellite Telemetry",  color: "#92400e" }, // Brown
+      pam:        { id: "pam",        label: "PAM",                  color: "#3b82f6" }, // Blue
+      edna:       { id: "edna",       label: "eDNA",                 color: "#a78bfa" }, // Lavender/Light Purple
+      citizen:    { id: "citizen",    label: "Citizen Science",      color: "#15803d" }, // Dark Green
+      structural: { id: "structural", label: "Platform/Sensor Link", color: "#64748b" }  // Slate Gray
+    };
+
+    // Complete list of nodes across all 8 stages
+    const NODES = [
+      // Stage 1: Observation Platforms and Methods
+      { id: "plat_gliders", label: "Gliders", stage: 1, borderColor: "#ef4444", desc: "Autonomous underwater vehicles profiling temperature, salinity, and optical properties across the water column." },
+      { id: "plat_buoys", label: "Buoys and Moorings", stage: 1, borderColor: "#22c55e", desc: "Fixed ocean observing stations collecting continuous surface meteorology, wave spectra, currents, and water quality." },
+      { id: "plat_vessel", label: "Vessel Observations", stage: 1, borderColor: "#06b6d4", hasQuestion: true, questionNote: "Flagged with '?' in architecture: Data routing pathways and standardized ingestion from ships of opportunity / research vessels have coverage gaps.", desc: "Shipboard underway systems and profilers measuring meteorological and oceanographic variables." },
+      { id: "plat_shore", label: "Shore Stations", stage: 1, borderColor: "#ec4899", desc: "Coastal fixed stations housing water level gauges, weather stations, HFR antennas, and coastal webcams." },
+      { id: "plat_esp", label: "Environmental Sample Processor", stage: 1, borderColor: "#94a3b8", desc: "Autonomous electromechanical fluidics instrument for in-situ molecular and toxin detection." },
+      { id: "plat_acoustic", label: "Acoustic Telemetry", stage: 1, borderColor: "#eab308", desc: "Network of acoustic receivers tracking tagged marine animals across regional arrays (OTN/ATN)." },
+      { id: "plat_satellite", label: "Satellite Telemetry", stage: 1, borderColor: "#92400e", desc: "Satellite-linked animal tags and remote telemetry relays transmitting marine megafauna locations." },
+      { id: "plat_citizen", label: "Citizen Science", stage: 1, borderColor: "#15803d", hasQuestion: true, questionNote: "Flagged with '?' in architecture: Integration pathways from community/citizen science observations into national operational hubs remain incomplete.", desc: "Community-contributed coastal, biodiversity, and water quality observations." },
+
+      // Stage 2: Observation Sensors
+      { id: "sens_ctd", label: "CTD", stage: 2, borderColor: "#84a955", desc: "Conductivity, Temperature, and Depth sensor suite for physical hydrography." },
+      { id: "sens_adcp", label: "ADCP", stage: 2, borderColor: "#84a955", desc: "Acoustic Doppler Current Profiler measuring 3D water current velocity profiles." },
+      { id: "sens_hfr", label: "High Frequency Radar", stage: 2, borderColor: "#9333ea", desc: "Shore-based radar mapping coastal surface current speed and direction over wide areas." },
+      { id: "sens_accel", label: "accelerometer", stage: 2, borderColor: "#84a955", desc: "Motion sensor on buoys measuring wave heave, pitch, and roll to derive wave spectra." },
+      { id: "sens_press", label: "pressure sensors", stage: 2, borderColor: "#84a955", desc: "Subsurface hydrostatic pressure transducers measuring water depth and wave/surge pressure." },
+      { id: "sens_wls", label: "Water Level Sensors", stage: 2, borderColor: "#f97316", desc: "Acoustic, microwave, or bubbler tide gauges measuring coastal water level." },
+      { id: "sens_webcam", label: "Webcams", stage: 2, borderColor: "#ec4899", desc: "Coastal optical cameras monitoring shoreline conditions, waves, and inundation." },
+      { id: "sens_met", label: "Meteorological sensors", stage: 2, borderColor: "#84a955", desc: "Anemometers, barometers, thermistors, hygrometers, and rain gauges." },
+      { id: "sens_optical", label: "Optical Sensors", stage: 2, borderColor: "#84a955", desc: "Fluorometers and transmissometers measuring chlorophyll-a, CDOM, and optical backscatter." },
+      { id: "sens_wq", label: "Water Quality sensors", stage: 2, borderColor: "#84a955", desc: "Biogeochemical sensors measuring dissolved oxygen, pH, pCO2, and nutrient concentrations." },
+      { id: "sens_ifcb", label: "Imaging FlowCytobot", stage: 2, borderColor: "#84a955", desc: "Automated submersible imaging flow cytometer capturing high-resolution phytoplankton imagery." },
+      { id: "sens_edna", label: "eDNA sensor", stage: 2, borderColor: "#a78bfa", hasQuestion: true, questionNote: "Flagged with '?' in architecture: Automated environmental DNA sensor streams and standardized metadata pipelines are emerging/partially connected.", desc: "Environmental DNA samplers detecting marine biodiversity from trace genetic material." },
+      { id: "sens_pam", label: "PAM sensor / Hydrophone", stage: 2, borderColor: "#3b82f6", hasQuestion: true, questionNote: "Flagged with '?' in architecture: Passive Acoustic Monitoring (PAM) standardization and real-time operational routing have active gaps.", desc: "Passive acoustic monitoring hydrophones recording ocean soundscapes and marine mammal vocalizations." },
+      { id: "sens_tag", label: "Transmitter/Tag", stage: 2, borderColor: "#84a955", desc: "Acoustic or satellite telemetry tags attached to marine organisms." },
+
+      // Stage 3: Observation Variables (28 Essential Ocean & Coastal Variables)
+      { id: "var_temp", label: "Temperature", stage: 3, desc: "In-situ seawater temperature across surface and water column profiles." },
+      { id: "var_sal", label: "Salinity", stage: 3, desc: "Practical salinity derived from conductivity and temperature." },
+      { id: "var_depth", label: "Water depth", stage: 3, desc: "Hydrostatic depth of observation or bathymetric water column depth." },
+      { id: "var_cur_spd", label: "Current speed", stage: 3, desc: "Magnitude of horizontal ocean current velocity." },
+      { id: "var_cur_dir", label: "Current direction", stage: 3, desc: "Compass heading toward which ocean currents flow." },
+      { id: "var_wave_ht", label: "Wave height", stage: 3, desc: "Significant wave height derived from surface elevation time series." },
+      { id: "var_wave_per", label: "Wave period", stage: 3, desc: "Dominant or average time interval between successive wave crests." },
+      { id: "var_wave_dir", label: "Wave direction", stage: 3, desc: "Mean direction from which surface gravity waves propagate." },
+      { id: "var_wave_spd", label: "Wave speed", stage: 3, desc: "Phase or group propagation speed of ocean surface waves." },
+      { id: "var_press", label: "Pressure", stage: 3, desc: "Atmospheric barometric pressure or subsurface hydrostatic water pressure." },
+      { id: "var_wlevel", label: "Water level", stage: 3, desc: "Tidal and non-tidal coastal water surface elevation relative to datum." },
+      { id: "var_co2", label: "CO2", stage: 3, desc: "Atmospheric or dissolved carbon dioxide concentration." },
+      { id: "var_wind_spd", label: "Wind speed", stage: 3, desc: "Near-surface horizontal wind velocity magnitude." },
+      { id: "var_wind_dir", label: "Wind direction", stage: 3, desc: "Direction from which near-surface wind blows." },
+      { id: "var_air_temp", label: "Air temperature", stage: 3, desc: "Near-surface marine atmospheric temperature." },
+      { id: "var_humidity", label: "Humidity", stage: 3, desc: "Relative or specific atmospheric moisture content above the sea surface." },
+      { id: "var_precip", label: "Precipitation", stage: 3, desc: "Liquid or solid atmospheric water deposition rate." },
+      { id: "var_opt_back", label: "Optical backscatter", stage: 3, desc: "Particulate optical backscattering coefficient proxy for suspended sediment/plankton." },
+      { id: "var_chloro", label: "Chlorophyll concentration", stage: 3, desc: "Proxy for phytoplankton biomass derived from fluorescence or absorption." },
+      { id: "var_do", label: "Dissolved oxygen", stage: 3, desc: "Concentration of molecular oxygen dissolved in seawater." },
+      { id: "var_ph", label: "pH", stage: 3, desc: "Seawater acidity/alkalinity measure critical for ocean acidification tracking." },
+      { id: "var_pco2", label: "PCO2", stage: 3, desc: "Partial pressure of carbon dioxide in surface seawater." },
+      { id: "var_cdom", label: "CDOM", stage: 3, desc: "Colored Dissolved Organic Matter concentration." },
+      { id: "var_nutrients", label: "Nutrients", stage: 3, desc: "Dissolved inorganic nitrate, nitrite, phosphate, and silicate concentrations." },
+      { id: "var_toxins", label: "Toxins", stage: 3, desc: "Harmful algal bloom biotoxins (e.g., domoic acid, saxitoxin)." },
+      { id: "var_biodiv", label: "Biodiversity metrics", stage: 3, desc: "Species presence, richness, and community composition from IFCB, eDNA, and visual surveys." },
+      { id: "var_soundscape", label: "Soundscape metrics", stage: 3, desc: "Ambient ocean acoustic power spectral density and biological/anthropogenic sound indices." },
+      { id: "var_animal_loc", label: "Animal location", stage: 3, desc: "Geolocated detections and movement tracks of tagged marine species." },
+
+      // Stage 4: Entry Points (Feeds / processing & Data servers / storage)
+      { id: "ep_nccf", label: "NCCF", stage: 4, subgroup: "Feeds / processing", desc: "NOAA Cloud Computing Framework ingesting high-frequency radar and satellite data streams." },
+      { id: "ep_ndbc", label: "NDBC", stage: 4, subgroup: "Feeds / processing", desc: "National Data Buoy Center processing real-time buoy, coastal station, and glider feeds." },
+      { id: "ep_cdip", label: "CDIP", stage: 4, subgroup: "Feeds / processing", desc: "Coastal Data Information Program specializing in directional wave buoy data processing." },
+      { id: "ep_erddap", label: "ERDDAP", stage: 4, subgroup: "Data servers / storage", desc: "Environmental Research Division's Data Access Program serving standardized gridded and tabular oceanographic datasets." },
+      { id: "ep_s3", label: "S3", stage: 4, subgroup: "Data servers / storage", desc: "Cloud object storage buckets hosting webcam imagery, raw files, and cloud-optimized datasets." },
+
+      // Stage 5: Transport Hubs
+      { id: "hub_gts", label: "GTS", stage: 5, desc: "WMO Global Telecommunication System distributing real-time meteorological and oceanographic observations globally." },
+
+      // Stage 6: Gateways & Services
+      { id: "gw_awips", label: "AWIPS", stage: 6, desc: "Advanced Weather Interactive Processing System used by NWS forecasters." },
+      { id: "gw_ncep_tanks", label: "NCEP Data Tanks", stage: 6, desc: "Operational staging repositories feeding National Centers for Environmental Prediction numerical models." },
+      { id: "gw_ncep_nco", label: "NCEP/NCO", stage: 6, desc: "NCEP Central Operations managing real-time operational model data ingestion and execution." },
+      { id: "gw_nws_tg", label: "NWS Telecom Gateway", stage: 6, desc: "National Weather Service Telecommunication Gateway routing operational weather and ocean messages." },
+      { id: "gw_ncei", label: "NCEI", stage: 6, desc: "NOAA National Centers for Environmental Information providing long-term archival stewardship." },
+      { id: "gw_ncbi", label: "NCBI", stage: 6, desc: "National Center for Biotechnology Information archiving marine eDNA and genetic sequence records." },
+      { id: "gw_webcoos", label: "WebCOOS website/API", stage: 6, desc: "Webcams for Coastal Observations and Operational Support portal and API." },
+      { id: "gw_obis", label: "OBIS", stage: 6, desc: "Ocean Biodiversity Information System global open-access marine biogeographic database." },
+      { id: "gw_gbif", label: "GBIF", stage: 6, desc: "Global Biodiversity Information Facility aggregating species occurrence records." },
+      { id: "gw_wfos", label: "WFOs", stage: 6, desc: "NWS Weather Forecast Offices issuing local marine and coastal hazards warnings." },
+      { id: "gw_hads", label: "HADS", stage: 6, desc: "Hydrometeorological Automated Data System acquiring GOES satellite DCP water level and weather data." },
+      { id: "gw_obis_node", label: "OBIS node", stage: 6, desc: "Regional IOOS/OBIS data node standardizing biological observations into Darwin Core." },
+
+      // Stage 7: Models (Yellow = some obs reaching, Red = obs not reaching)
+      { id: "mod_eccofs", label: "ECCOFS", stage: 7, modelStatus: "yellow", desc: "East Coast Community Ocean Forecast System (Yellow: some observations reaching model assimilation)." },
+      { id: "mod_rtofs", label: "RTOFS", stage: 7, modelStatus: "yellow", desc: "Real-Time Ocean Forecast System global eddy-resolving ocean model (Yellow: some observations reaching)." },
+      { id: "mod_nos_ofs", label: "NOS OFS", stage: 7, modelStatus: "yellow", desc: "National Ocean Service Operational Forecast Systems for estuaries and ports (Yellow: some observations reaching)." },
+      { id: "mod_necofs", label: "NECOFS", stage: 7, modelStatus: "yellow", desc: "Northeast Coastal Ocean Forecast System (Yellow: some observations reaching)." },
+      { id: "mod_hab", label: "HAB forecasts", stage: 7, modelStatus: "yellow", desc: "Harmful Algal Bloom operational forecast models (Yellow: some observations reaching)." },
+      { id: "mod_espc", label: "ESPC", stage: 7, modelStatus: "yellow", desc: "Earth System Prediction Capability coupled ocean-atmosphere modeling (Yellow: some observations reaching)." },
+      { id: "mod_stofs", label: "STOFS", stage: 7, modelStatus: "red", desc: "Surge and Tide Operational Forecast System (Red: target observations currently not reaching model)." },
+      { id: "mod_ww3", label: "WW3/SWAN", stage: 7, modelStatus: "red", desc: "WAVEWATCH III / Simulating Waves Nearshore wave models (Red: target observations currently not reaching model)." },
+      { id: "mod_mom6", label: "MOM6", stage: 7, modelStatus: "red", desc: "Modular Ocean Model version 6 next-generation ocean component (Red: target observations currently not reaching model)." },
+
+      // Stage 8: Products
+      { id: "prod_nwps", label: "NWPS", stage: 8, desc: "Nearshore Wave Prediction System providing high-resolution coastal wave guidance." },
+      { id: "prod_cora", label: "CORA", stage: 8, desc: "Coastal Ocean Reanalysis product." },
+      { id: "prod_coastwatch", label: "CoastWatch", stage: 8, desc: "NOAA CoastWatch satellite and ocean data products for coastal decision makers." },
+      { id: "prod_cid", label: "Coastal Inundation Dashboard", stage: 8, desc: "Real-time coastal flooding and water level visualization product." },
+      { id: "prod_ioos_map", label: "IOOS Sensor Map / Model Viewer", stage: 8, desc: "Integrated Ocean Observing System interactive map aggregating real-time sensors and model outputs." },
+      { id: "prod_nodd", label: "NODD", stage: 8, desc: "NOAA Open Data Dissemination program providing cloud-native public access to NOAA datasets." },
+      { id: "prod_erma", label: "ERMA", stage: 8, desc: "Environmental Response Management Application for spill response and marine incident mapping." }
+    ];
+
+    // Directed Semantic Relationships (Edges) faithfully derived from the diagram
+    const EDGES = [
+      // --- Stage 1 (Platforms) -> Stage 2 (Sensors) ---
+      { source: "plat_gliders", target: "sens_ctd", type: "gliders", predicate: "carriesSensor" },
+      { source: "plat_gliders", target: "sens_adcp", type: "gliders", predicate: "carriesSensor" },
+      { source: "plat_gliders", target: "sens_optical", type: "gliders", predicate: "carriesSensor" },
+      { source: "plat_gliders", target: "sens_wq", type: "gliders", predicate: "carriesSensor" },
+      { source: "plat_gliders", target: "sens_pam", type: "gliders", predicate: "carriesSensor" },
+
+      { source: "plat_buoys", target: "sens_ctd", type: "buoys", predicate: "mountsSensor" },
+      { source: "plat_buoys", target: "sens_adcp", type: "buoys", predicate: "mountsSensor" },
+      { source: "plat_buoys", target: "sens_accel", type: "buoys", predicate: "mountsSensor" },
+      { source: "plat_buoys", target: "sens_press", type: "buoys", predicate: "mountsSensor" },
+      { source: "plat_buoys", target: "sens_met", type: "buoys", predicate: "mountsSensor" },
+      { source: "plat_buoys", target: "sens_optical", type: "buoys", predicate: "mountsSensor" },
+      { source: "plat_buoys", target: "sens_wq", type: "buoys", predicate: "mountsSensor" },
+      { source: "plat_buoys", target: "sens_pam", type: "buoys", predicate: "mountsSensor" },
+
+      { source: "plat_vessel", target: "sens_ctd", type: "vessel", predicate: "deploysSensor" },
+      { source: "plat_vessel", target: "sens_adcp", type: "vessel", predicate: "deploysSensor" },
+      { source: "plat_vessel", target: "sens_met", type: "vessel", predicate: "deploysSensor" },
+      { source: "plat_vessel", target: "sens_wq", type: "vessel", predicate: "deploysSensor" },
+      { source: "plat_vessel", target: "sens_ifcb", type: "vessel", predicate: "deploysSensor" },
+
+      { source: "plat_shore", target: "sens_hfr", type: "hfr", predicate: "hostsSensor" },
+      { source: "plat_shore", target: "sens_wls", type: "waterlevel", predicate: "hostsSensor" },
+      { source: "plat_shore", target: "sens_webcam", type: "webcams", predicate: "hostsSensor" },
+      { source: "plat_shore", target: "sens_met", type: "structural", predicate: "hostsSensor" },
+      { source: "plat_shore", target: "sens_wq", type: "structural", predicate: "hostsSensor" },
+
+      { source: "plat_esp", target: "sens_ifcb", type: "structural", predicate: "integratesSensor" },
+      { source: "plat_esp", target: "sens_edna", type: "edna", predicate: "integratesSensor" },
+      { source: "plat_esp", target: "sens_wq", type: "structural", predicate: "integratesSensor" },
+
+      { source: "plat_acoustic", target: "sens_tag", type: "acoustic", predicate: "tracksSensor" },
+      { source: "plat_acoustic", target: "sens_pam", type: "pam", predicate: "usesSensor" },
+
+      { source: "plat_satellite", target: "sens_tag", type: "satellite", predicate: "relaysSensor" },
+
+      { source: "plat_citizen", target: "sens_webcam", type: "citizen", predicate: "contributesVia" },
+      { source: "plat_citizen", target: "sens_edna", type: "citizen", predicate: "contributesVia" },
+      { source: "plat_citizen", target: "sens_wq", type: "citizen", predicate: "contributesVia" },
+
+      // --- Stage 2 (Sensors) -> Stage 3 (Variables) ---
+      { source: "sens_ctd", target: "var_temp", type: "structural", predicate: "measures" },
+      { source: "sens_ctd", target: "var_sal", type: "structural", predicate: "measures" },
+      { source: "sens_ctd", target: "var_depth", type: "structural", predicate: "measures" },
+
+      { source: "sens_adcp", target: "var_cur_spd", type: "structural", predicate: "measures" },
+      { source: "sens_adcp", target: "var_cur_dir", type: "structural", predicate: "measures" },
+
+      { source: "sens_hfr", target: "var_cur_spd", type: "hfr", predicate: "measures" },
+      { source: "sens_hfr", target: "var_cur_dir", type: "hfr", predicate: "measures" },
+
+      { source: "sens_accel", target: "var_wave_ht", type: "structural", predicate: "measures" },
+      { source: "sens_accel", target: "var_wave_per", type: "structural", predicate: "measures" },
+      { source: "sens_accel", target: "var_wave_dir", type: "structural", predicate: "measures" },
+      { source: "sens_accel", target: "var_wave_spd", type: "structural", predicate: "measures" },
+
+      { source: "sens_press", target: "var_press", type: "structural", predicate: "measures" },
+      { source: "sens_press", target: "var_depth", type: "structural", predicate: "measures" },
+
+      { source: "sens_wls", target: "var_wlevel", type: "waterlevel", predicate: "measures" },
+
+      { source: "sens_webcam", target: "var_wave_ht", type: "webcams", predicate: "derives" },
+      { source: "sens_webcam", target: "var_wlevel", type: "webcams", predicate: "derives" },
+      { source: "sens_webcam", target: "var_biodiv", type: "webcams", predicate: "observes" },
+
+      { source: "sens_met", target: "var_co2", type: "structural", predicate: "measures" },
+      { source: "sens_met", target: "var_wind_spd", type: "structural", predicate: "measures" },
+      { source: "sens_met", target: "var_wind_dir", type: "structural", predicate: "measures" },
+      { source: "sens_met", target: "var_air_temp", type: "structural", predicate: "measures" },
+      { source: "sens_met", target: "var_humidity", type: "structural", predicate: "measures" },
+      { source: "sens_met", target: "var_precip", type: "structural", predicate: "measures" },
+      { source: "sens_met", target: "var_press", type: "structural", predicate: "measures" },
+
+      { source: "sens_optical", target: "var_opt_back", type: "structural", predicate: "measures" },
+      { source: "sens_optical", target: "var_chloro", type: "structural", predicate: "measures" },
+      { source: "sens_optical", target: "var_cdom", type: "structural", predicate: "measures" },
+
+      { source: "sens_wq", target: "var_do", type: "structural", predicate: "measures" },
+      { source: "sens_wq", target: "var_ph", type: "structural", predicate: "measures" },
+      { source: "sens_wq", target: "var_pco2", type: "structural", predicate: "measures" },
+      { source: "sens_wq", target: "var_cdom", type: "structural", predicate: "measures" },
+      { source: "sens_wq", target: "var_nutrients", type: "structural", predicate: "measures" },
+      { source: "sens_wq", target: "var_toxins", type: "structural", predicate: "measures" },
+
+      { source: "sens_ifcb", target: "var_biodiv", type: "structural", predicate: "classifies" },
+      { source: "sens_ifcb", target: "var_toxins", type: "structural", predicate: "detects" },
+
+      { source: "sens_edna", target: "var_biodiv", type: "edna", predicate: "identifies" },
+
+      { source: "sens_pam", target: "var_soundscape", type: "pam", predicate: "quantifies" },
+      { source: "sens_pam", target: "var_biodiv", type: "pam", predicate: "detects" },
+
+      { source: "sens_tag", target: "var_animal_loc", type: "acoustic", predicate: "transmits" },
+      { source: "sens_tag", target: "var_temp", type: "satellite", predicate: "profiles" },
+
+      // --- Stage 3 (Variables) -> Stage 4 (Entry Points) ---
+      // HFR DAC -> NCCF
+      { source: "var_cur_spd", target: "ep_nccf", type: "hfr", label: "HFR DAC", predicate: "routesVia" },
+      { source: "var_cur_dir", target: "ep_nccf", type: "hfr", label: "HFR DAC", predicate: "routesVia" },
+
+      // Buoys & Met/Wave -> NDBC & CDIP
+      { source: "var_temp", target: "ep_ndbc", type: "buoys", predicate: "ingestsInto" },
+      { source: "var_sal", target: "ep_ndbc", type: "buoys", predicate: "ingestsInto" },
+      { source: "var_wind_spd", target: "ep_ndbc", type: "buoys", predicate: "ingestsInto" },
+      { source: "var_wind_dir", target: "ep_ndbc", type: "buoys", predicate: "ingestsInto" },
+      { source: "var_air_temp", target: "ep_ndbc", type: "buoys", predicate: "ingestsInto" },
+      { source: "var_press", target: "ep_ndbc", type: "buoys", predicate: "ingestsInto" },
+      { source: "var_wave_ht", target: "ep_ndbc", type: "buoys", predicate: "ingestsInto" },
+      { source: "var_wave_per", target: "ep_ndbc", type: "buoys", predicate: "ingestsInto" },
+
+      { source: "var_wave_ht", target: "ep_cdip", type: "buoys", predicate: "ingestsInto" },
+      { source: "var_wave_per", target: "ep_cdip", type: "buoys", predicate: "ingestsInto" },
+      { source: "var_wave_dir", target: "ep_cdip", type: "buoys", predicate: "ingestsInto" },
+      { source: "var_wave_spd", target: "ep_cdip", type: "buoys", predicate: "ingestsInto" },
+
+      // Gliders -> ERDDAP ("Glider DAC")
+      { source: "var_temp", target: "ep_erddap", type: "gliders", label: "Glider DAC", predicate: "routesVia" },
+      { source: "var_sal", target: "ep_erddap", type: "gliders", label: "Glider DAC", predicate: "routesVia" },
+      { source: "var_depth", target: "ep_erddap", type: "gliders", label: "Glider DAC", predicate: "routesVia" },
+      { source: "var_chloro", target: "ep_erddap", type: "gliders", label: "Glider DAC", predicate: "routesVia" },
+      { source: "var_do", target: "ep_erddap", type: "gliders", label: "Glider DAC", predicate: "routesVia" },
+
+      // Water Level & Coastal Obs -> ERDDAP ("Coastal Obs only" / "Certain RAs only")
+      { source: "var_wlevel", target: "ep_erddap", type: "waterlevel", label: "Coastal Obs only", predicate: "streamsTo" },
+      { source: "var_ph", target: "ep_erddap", type: "buoys", predicate: "streamsTo" },
+      { source: "var_pco2", target: "ep_erddap", type: "buoys", predicate: "streamsTo" },
+      { source: "var_nutrients", target: "ep_erddap", type: "buoys", predicate: "streamsTo" },
+      { source: "var_toxins", target: "ep_erddap", type: "buoys", predicate: "streamsTo" },
+      { source: "var_cur_spd", target: "ep_erddap", type: "vessel", predicate: "streamsTo" },
+
+      // Webcams -> S3
+      { source: "var_wave_ht", target: "ep_s3", type: "webcams", predicate: "storesRawIn" },
+
+      // --- Stage 3 -> Stage 6 Direct Biological/Telemetry DACs ---
+      // Acoustic Telemetry -> OTN -> OBIS node
+      { source: "var_animal_loc", target: "gw_obis_node", type: "acoustic", label: "OTN", predicate: "routesVia" },
+      // Satellite Telemetry -> ATN DAC -> ERDDAP & OBIS node
+      { source: "var_animal_loc", target: "ep_erddap", type: "satellite", label: "ATN DAC", predicate: "routesVia" },
+      { source: "var_animal_loc", target: "gw_obis_node", type: "satellite", label: "ATN DAC", predicate: "routesVia" },
+      // eDNA & PAM -> ERDDAP / OBIS node / NCEI
+      { source: "var_biodiv", target: "gw_obis_node", type: "edna", predicate: "publishesTo" },
+      { source: "var_biodiv", target: "gw_ncbi", type: "edna", predicate: "archivesSequenceIn" },
+      { source: "var_soundscape", target: "ep_erddap", type: "pam", predicate: "publishesTo" },
+      { source: "var_soundscape", target: "gw_ncei", type: "pam", predicate: "archivesAudioIn" },
+      { source: "var_biodiv", target: "gw_obis_node", type: "citizen", predicate: "contributesTo" },
+
+      // --- Stage 4 (Entry Points) -> Stage 4/5/6 ---
+      // NCCF -> NDBC ("via S3 bucket transfer")
+      { source: "ep_nccf", target: "ep_ndbc", type: "hfr", label: "via S3 bucket transfer", predicate: "transfersTo" },
+
+      // NDBC & CDIP -> GTS (Transport Hub)
+      { source: "ep_ndbc", target: "hub_gts", type: "buoys", predicate: "disseminatesTo" },
+      { source: "ep_ndbc", target: "hub_gts", type: "gliders", predicate: "disseminatesTo" },
+      { source: "ep_cdip", target: "hub_gts", type: "buoys", label: "Wave", predicate: "disseminatesTo" },
+
+      // NDBC & CDIP -> NWS Telecom Gateway
+      { source: "ep_ndbc", target: "gw_nws_tg", type: "buoys", label: "Wave", predicate: "transmitsTo" },
+      { source: "ep_ndbc", target: "gw_nws_tg", type: "hfr", predicate: "transmitsTo" },
+      { source: "ep_cdip", target: "gw_nws_tg", type: "buoys", predicate: "transmitsTo" },
+
+      // NDBC -> NCEI
+      { source: "ep_ndbc", target: "gw_ncei", type: "buoys", predicate: "archivesIn" },
+
+      // ERDDAP -> NDBC ("Glider & Satellite")
+      { source: "ep_erddap", target: "ep_ndbc", type: "gliders", label: "Glider & Satellite", predicate: "feedsOperational" },
+      { source: "ep_erddap", target: "ep_ndbc", type: "satellite", label: "Glider & Satellite", predicate: "feedsOperational" },
+
+      // ERDDAP -> Gateways & Services (NCEI, NCBI, OBIS, GBIF, WFOs, HADS, OBIS node)
+      { source: "ep_erddap", target: "gw_ncei", type: "gliders", predicate: "archivesIn" },
+      { source: "ep_erddap", target: "gw_ncei", type: "edna", predicate: "archivesIn" },
+      { source: "ep_erddap", target: "gw_ncbi", type: "edna", predicate: "syncsMetadata" },
+      { source: "ep_erddap", target: "gw_obis", type: "edna", predicate: "servesTo" },
+      { source: "ep_erddap", target: "gw_gbif", type: "edna", predicate: "servesTo" },
+      { source: "ep_erddap", target: "gw_wfos", type: "waterlevel", predicate: "alerts" },
+      { source: "ep_erddap", target: "gw_hads", type: "waterlevel", predicate: "exchangesWith" },
+      { source: "ep_erddap", target: "gw_obis_node", type: "satellite", predicate: "feedsNode" },
+
+      // ERDDAP -> Direct Products (Coastal Inundation Dashboard & IOOS Sensor Map)
+      { source: "ep_erddap", target: "prod_cid", type: "waterlevel", predicate: "powersProduct" },
+      { source: "ep_erddap", target: "prod_ioos_map", type: "structural", predicate: "powersProduct" },
+
+      // S3 -> WebCOOS website/API
+      { source: "ep_s3", target: "gw_webcoos", type: "webcams", predicate: "servesStreamsTo" },
+
+      // --- Stage 5 (Transport Hub: GTS) -> Stage 6 (Gateways & Services) ---
+      { source: "hub_gts", target: "gw_awips", type: "buoys", predicate: "routesTo" },
+      { source: "hub_gts", target: "gw_ncep_tanks", type: "gliders", predicate: "routesTo" },
+      { source: "hub_gts", target: "gw_ncep_tanks", type: "buoys", predicate: "routesTo" },
+
+      // --- Stage 6 (Gateways & Services) Internal & -> Stage 7 (Models) ---
+      { source: "gw_nws_tg", target: "gw_ncep_nco", type: "buoys", predicate: "forwardsTo" },
+      { source: "gw_nws_tg", target: "gw_ncep_nco", type: "hfr", predicate: "forwardsTo" },
+      { source: "gw_nws_tg", target: "gw_ncep_nco", type: "gliders", predicate: "forwardsTo" },
+
+      { source: "gw_ncep_nco", target: "gw_ncep_tanks", type: "hfr", label: "Wave HFR", predicate: "populates" },
+      { source: "gw_ncep_nco", target: "gw_ncep_tanks", type: "buoys", predicate: "populates" },
+      { source: "gw_ncep_nco", target: "gw_ncep_tanks", type: "gliders", predicate: "populates" },
+
+      { source: "gw_hads", target: "gw_nws_tg", type: "waterlevel", predicate: "relaysGaugesTo" },
+      { source: "gw_obis_node", target: "gw_obis", type: "acoustic", predicate: "publishesDarwinCore" },
+      { source: "gw_obis_node", target: "gw_gbif", type: "satellite", predicate: "publishesDarwinCore" },
+      { source: "gw_obis_node", target: "gw_ncei", type: "edna", predicate: "archivesBiodiversity" },
+
+      // NCEP Data Tanks -> Models (Yellow = some obs reaching)
+      { source: "gw_ncep_tanks", target: "mod_eccofs", type: "gliders", predicate: "assimilatesInto" },
+      { source: "gw_ncep_tanks", target: "mod_rtofs", type: "gliders", predicate: "assimilatesInto" },
+      { source: "gw_ncep_tanks", target: "mod_nos_ofs", type: "waterlevel", predicate: "assimilatesInto" },
+      { source: "gw_ncep_tanks", target: "mod_necofs", type: "hfr", predicate: "assimilatesInto" },
+      { source: "gw_ncep_tanks", target: "mod_hab", type: "buoys", predicate: "feedsForecast" },
+      { source: "gw_ncep_tanks", target: "mod_espc", type: "buoys", predicate: "assimilatesInto" },
+
+      // Gateways -> Products
+      { source: "gw_awips", target: "prod_nwps", type: "buoys", predicate: "drivesGuidance" },
+      { source: "gw_ncei", target: "prod_cora", type: "structural", predicate: "suppliesReanalysis" },
+      { source: "gw_ncei", target: "prod_nodd", type: "structural", predicate: "publishesOpenData" },
+      { source: "gw_webcoos", target: "prod_ioos_map", type: "webcams", predicate: "embedsFeedsIn" },
+      { source: "gw_obis", target: "prod_erma", type: "edna", predicate: "providesLayersTo" },
+
+      // --- Stage 7 (Models) -> Stage 8 (Products) ---
+      { source: "mod_nos_ofs", target: "prod_nwps", type: "waterlevel", predicate: "forcesWavesIn" },
+      { source: "mod_nos_ofs", target: "prod_cid", type: "waterlevel", predicate: "feedsSurgeIn" },
+      { source: "mod_rtofs", target: "prod_coastwatch", type: "gliders", predicate: "integratesWith" },
+      { source: "mod_eccofs", target: "prod_ioos_map", type: "gliders", predicate: "visualizedIn" },
+      { source: "mod_hab", target: "prod_ioos_map", type: "buoys", predicate: "visualizedIn" },
+      { source: "mod_espc", target: "prod_nodd", type: "structural", predicate: "disseminatedVia" },
+      { source: "mod_nos_ofs", target: "prod_erma", type: "waterlevel", predicate: "supportsResponseIn" }
+    ];
+
+    // =========================================================================
+    // 2. APPLICATION STATE
+    // =========================================================================
+    const state = {
+      view: "graph",               // 'graph' | 'triples'
+      layout: "hierarchical",      // 'hierarchical' | 'force'
+      selectedNodeId: null,
+      searchQuery: "",
+      activeObsTypes: new Set(Object.keys(OBS_TYPES)),
+      activeStages: new Set(STAGES.map(s => s.id)),
+      highlightGaps: false,
+      highlightBlockedModels: false,
+      showEdgeLabels: true,
+      simulation: null,
+      zoomBehavior: null,
+      svgSelection: null,
+      gMain: null
+    };
+
+    // Build lookup maps
+    const nodeById = new Map(NODES.map(n => [n.id, n]));
+    const stageById = new Map(STAGES.map(s => [s.id, s]));
+
+    // Enrich edges with unique IDs
+    EDGES.forEach((e, idx) => {
+      e.id = `edge_${idx}`;
+      e.sourceId = typeof e.source === "object" ? e.source.id : e.source;
+      e.targetId = typeof e.target === "object" ? e.target.id : e.target;
+    });
+
+    // =========================================================================
+    // 3. INITIALIZATION & SIDEBAR UI BUILDERS
+    // =========================================================================
+    window.addEventListener("DOMContentLoaded", () => {
+      buildObsTypeLegend();
+      buildStageFilters();
+      populateTripleTypeDropdown();
+      updateDashboardCounts();
+      initGraphCanvas();
+      renderTriplesTable();
+      updateJSONLDPreview();
+    });
+
+    window.addEventListener("resize", () => {
+      if (state.view === "graph" && state.layout === "hierarchical") {
+        renderGraph();
+      }
+    });
+
+    function updateDashboardCounts() {
+      document.getElementById("stat-total-nodes").textContent = NODES.length;
+      document.getElementById("stat-total-edges").textContent = EDGES.length;
+      document.getElementById("triple-badge-count").textContent = EDGES.length;
+      document.getElementById("stat-gap-nodes").textContent = NODES.filter(n => n.hasQuestion).length;
+      document.getElementById("stat-blocked-models").textContent = NODES.filter(n => n.modelStatus === "red").length;
+    }
+
+    function buildObsTypeLegend() {
+      const container = document.getElementById("obs-type-legend");
+      container.innerHTML = "";
+      Object.values(OBS_TYPES).forEach(t => {
+        const count = EDGES.filter(e => e.type === t.id).length;
+        const isChecked = state.activeObsTypes.has(t.id);
+        const item = document.createElement("button");
+        item.id = `legend-btn-${t.id}`;
+        item.onclick = () => toggleObsType(t.id);
+        item.className = `w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-xs transition-all border ${
+          isChecked
+            ? "bg-slate-800/70 border-slate-700/80 text-slate-100"
+            : "bg-slate-950/40 border-transparent text-slate-500 opacity-60"
+        }`;
+        item.innerHTML = `
+          <span class="flex items-center gap-2 truncate">
+            <span class="w-4 h-1.5 rounded-full shrink-0" style="background-color: ${t.color}"></span>
+            <span class="truncate font-medium">${t.label}</span>
+          </span>
+          <span class="text-[10px] font-mono text-slate-400 ml-1">${count}</span>
+        `;
+        container.appendChild(item);
+      });
+    }
+
+    function buildStageFilters() {
+      const container = document.getElementById("stage-filter-list");
+      container.innerHTML = "";
+      STAGES.forEach(s => {
+        const count = NODES.filter(n => n.stage === s.id).length;
+        const isActive = state.activeStages.has(s.id);
+        const btn = document.createElement("button");
+        btn.id = `stage-btn-${s.id}`;
+        btn.onclick = () => toggleStageFilter(s.id);
+        btn.className = `w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-xs transition-all border ${
+          isActive
+            ? "bg-slate-800/70 border-slate-700/80 text-slate-100"
+            : "bg-slate-950/40 border-transparent text-slate-500 opacity-50"
+        }`;
+        btn.innerHTML = `
+          <span class="flex items-center gap-2 truncate">
+            <span class="w-2.5 h-2.5 rounded-sm shrink-0" style="background-color: ${s.headerColor}"></span>
+            <span class="truncate">${s.short}</span>
+          </span>
+          <span class="text-[10px] font-mono text-slate-400">${count}</span>
+        `;
+        container.appendChild(btn);
+      });
+    }
+
+    // =========================================================================
+    // 4. D3.JS KNOWLEDGE GRAPH ENGINE (HIERARCHICAL COLUMNS & FORCE NETWORK)
+    // =========================================================================
+    function initGraphCanvas() {
+      const svg = d3.select("#kg-svg");
+      svg.selectAll("*").remove();
+
+      // Defs for directional arrowheads per observation type
+      const defs = svg.append("defs");
+      Object.values(OBS_TYPES).forEach(t => {
+        defs.append("marker")
+          .attr("id", `arrow-${t.id}`)
+          .attr("viewBox", "0 -5 10 10")
+          .attr("refX", 9)
+          .attr("refY", 0)
+          .attr("markerWidth", 6)
+          .attr("markerHeight", 6)
+          .attr("orient", "auto")
+          .append("path")
+          .attr("d", "M0,-4.5L9,0L0,4.5Z")
+          .attr("fill", t.color);
+      });
+
+      // Highlighted arrowhead
+      defs.append("marker")
+        .attr("id", "arrow-highlight")
+        .attr("viewBox", "0 -5 10 10")
+        .attr("refX", 9)
+        .attr("refY", 0)
+        .attr("markerWidth", 7)
+        .attr("markerHeight", 7)
+        .attr("orient", "auto")
+        .append("path")
+        .attr("d", "M0,-5L10,0L0,5Z")
+        .attr("fill", "#38bdf8");
+
+      const gMain = svg.append("g").attr("class", "kg-root");
+
+      // Zoom & Pan behavior
+      const zoom = d3.zoom()
+        .scaleExtent([0.2, 3.2])
+        .on("zoom", (event) => {
+          gMain.attr("transform", event.transform);
+        });
+
+      svg.call(zoom);
+      svg.on("click", (event) => {
+        if (event.target.tagName === "svg") {
+          clearSelection();
+        }
+      });
+
+      state.svgSelection = svg;
+      state.gMain = gMain;
+      state.zoomBehavior = zoom;
+
+      renderGraph();
+      setTimeout(() => fitGraphToScreen(false), 60);
+    }
+
+    function computeHierarchicalPositions() {
+      const colWidth = 178;
+      const colGap = 72;
+      const startX = 40;
+      const headerHeight = 46;
+      const topPadding = 74;
+      const canvasMinHeight = 960;
+
+      // Group nodes by stage
+      const stageColumns = STAGES.map((stage, idx) => {
+        const stageNodes = NODES.filter(n => n.stage === stage.id);
+        const colX = startX + idx * (colWidth + colGap);
+        return {
+          ...stage,
+          x: colX,
+          width: colWidth,
+          height: canvasMinHeight,
+          nodes: stageNodes
+        };
+      });
+
+      stageColumns.forEach(col => {
+        const count = col.nodes.length;
+        // Calculate vertical spacing dynamically so all 28 variables fit cleanly
+        const availableH = canvasMinHeight - topPadding - 30;
+        const stepY = availableH / Math.max(count, 1);
+        const boxH = Math.min(44, Math.max(25, stepY - 6));
+
+        col.nodes.forEach((node, i) => {
+          // Extra visual separation for Stage 4 subgroups (Feeds vs Storage)
+          let subgroupOffset = 0;
+          if (col.id === 4 && node.subgroup === "Data servers / storage") {
+            subgroupOffset = 38;
+          }
+          node.x = col.x + colWidth / 2;
+          node.y = topPadding + i * stepY + stepY / 2 + subgroupOffset;
+          node.boxW = colWidth - 22;
+          node.boxH = boxH;
+        });
+      });
+
+      return { stageColumns, totalWidth: startX * 2 + STAGES.length * (colWidth + colGap) - colGap, totalHeight: canvasMinHeight + 40 };
+    }
+
+    function renderGraph() {
+      if (!state.gMain) return;
+      if (state.simulation) {
+        state.simulation.stop();
+        state.simulation = null;
+      }
+
+      const g = state.gMain;
+      g.selectAll("*").remove();
+
+      const visibleNodes = NODES.filter(n => state.activeStages.has(n.stage));
+      const visibleNodeIds = new Set(visibleNodes.map(n => n.id));
+      const visibleEdges = EDGES.filter(e =>
+        state.activeObsTypes.has(e.type) &&
+        visibleNodeIds.has(e.sourceId) &&
+        visibleNodeIds.has(e.targetId)
+      );
+
+      if (state.layout === "hierarchical") {
+        renderHierarchicalLayout(g, visibleNodes, visibleEdges);
+      } else {
+        renderForceLayout(g, visibleNodes, visibleEdges);
+      }
+
+      applySelectionAndSearchHighlights();
+    }
+
+    function renderHierarchicalLayout(g, visibleNodes, visibleEdges) {
+      const { stageColumns } = computeHierarchicalPositions();
+
+      // 1. Render Column Backdrops & Headers
+      const colGroup = g.append("g").attr("class", "stage-columns");
+      stageColumns.forEach(col => {
+        if (!state.activeStages.has(col.id)) return;
+
+        const cg = colGroup.append("g");
+        // Subtle column lane background
+        cg.append("rect")
+          .attr("x", col.x)
+          .attr("y", 16)
+          .attr("width", col.width)
+          .attr("height", col.height)
+          .attr("rx", 12)
+          .attr("fill", "rgba(15, 23, 42, 0.52)")
+          .attr("stroke", "rgba(51, 65, 85, 0.55)")
+          .attr("stroke-width", 1);
+
+        // Stage colored header banner
+        cg.append("rect")
+          .attr("x", col.x)
+          .attr("y", 16)
+          .attr("width", col.width)
+          .attr("height", 44)
+          .attr("rx", 10)
+          .attr("fill", col.headerColor);
+
+        // Header title text (wrapped if long)
+        const words = col.name.split(" ");
+        if (words.length > 2) {
+          const mid = Math.ceil(words.length / 2);
+          cg.append("text")
+            .attr("x", col.x + col.width / 2)
+            .attr("y", 34)
+            .attr("text-anchor", "middle")
+            .attr("fill", col.textColor)
+            .attr("font-size", "11.5px")
+            .attr("font-weight", "700")
+            .text(words.slice(0, mid).join(" "));
+          cg.append("text")
+            .attr("x", col.x + col.width / 2)
+            .attr("y", 49)
+            .attr("text-anchor", "middle")
+            .attr("fill", col.textColor)
+            .attr("font-size", "11.5px")
+            .attr("font-weight", "700")
+            .text(words.slice(mid).join(" "));
+        } else {
+          cg.append("text")
+            .attr("x", col.x + col.width / 2)
+            .attr("y", 42)
+            .attr("text-anchor", "middle")
+            .attr("fill", col.textColor)
+            .attr("font-size", "12px")
+            .attr("font-weight", "700")
+            .text(col.name);
+        }
+
+        // Subgroup dashed boxes for Stage 4 (Entry Points)
+        if (col.id === 4) {
+          const feedsNodes = col.nodes.filter(n => n.subgroup === "Feeds / processing");
+          const storageNodes = col.nodes.filter(n => n.subgroup === "Data servers / storage");
+
+          if (feedsNodes.length > 0) {
+            const topY = d3.min(feedsNodes, d => d.y - d.boxH / 2) - 22;
+            const botY = d3.max(feedsNodes, d => d.y + d.boxH / 2) + 12;
+            cg.append("rect")
+              .attr("x", col.x + 6)
+              .attr("y", topY)
+              .attr("width", col.width - 12)
+              .attr("height", botY - topY)
+              .attr("rx", 8)
+              .attr("fill", "rgba(30, 41, 59, 0.35)")
+              .attr("stroke", "#64748b")
+              .attr("stroke-dasharray", "4,3");
+            cg.append("text")
+              .attr("x", col.x + col.width / 2)
+              .attr("y", topY + 14)
+              .attr("text-anchor", "middle")
+              .attr("fill", "#94a3b8")
+              .attr("font-size", "10px")
+              .attr("font-weight", "600")
+              .text("Feeds / processing");
+          }
+
+          if (storageNodes.length > 0) {
+            const topY = d3.min(storageNodes, d => d.y - d.boxH / 2) - 22;
+            const botY = d3.max(storageNodes, d => d.y + d.boxH / 2) + 12;
+            cg.append("rect")
+              .attr("x", col.x + 6)
+              .attr("y", topY)
+              .attr("width", col.width - 12)
+              .attr("height", botY - topY)
+              .attr("rx", 8)
+              .attr("fill", "rgba(30, 41, 59, 0.35)")
+              .attr("stroke", "#64748b")
+              .attr("stroke-dasharray", "4,3");
+            cg.append("text")
+              .attr("x", col.x + col.width / 2)
+              .attr("y", topY + 14)
+              .attr("text-anchor", "middle")
+              .attr("fill", "#94a3b8")
+              .attr("font-size", "10px")
+              .attr("font-weight", "600")
+              .text("Data servers / storage");
+          }
+        }
+      });
+
+      // 2. Render Directed Curved Edges
+      const edgeGroup = g.append("g").attr("class", "kg-edges");
+      const linkSelection = edgeGroup.selectAll("g.edge-item")
+        .data(visibleEdges, d => d.id)
+        .enter()
+        .append("g")
+        .attr("class", "edge-item kg-link")
+        .attr("data-source", d => d.sourceId)
+        .attr("data-target", d => d.targetId);
+
+      linkSelection.append("path")
+        .attr("d", d => computeEdgePath(d))
+        .attr("fill", "none")
+        .attr("stroke", d => OBS_TYPES[d.type]?.color || "#64748b")
+        .attr("stroke-width", d => d.type === "structural" ? 1.25 : 2)
+        .attr("stroke-opacity", d => d.type === "structural" ? 0.55 : 0.85)
+        .attr("marker-end", d => `url(#arrow-${d.type})`);
+
+      // Edge labels where specified in diagram
+      const labeledEdges = linkSelection.filter(d => Boolean(d.label));
+      const labelG = labeledEdges.append("g")
+        .attr("class", "edge-label-group")
+        .style("display", state.showEdgeLabels ? "block" : "none")
+        .attr("transform", d => {
+          const pt = getEdgeMidpoint(d);
+          return `translate(${pt.x}, ${pt.y})`;
+        });
+
+      labelG.append("rect")
+        .attr("x", d => -(d.label.length * 3.1 + 6))
+        .attr("y", -8)
+        .attr("width", d => d.label.length * 6.2 + 12)
+        .attr("height", 15)
+        .attr("rx", 4)
+        .attr("fill", "#0f172a")
+        .attr("stroke", d => OBS_TYPES[d.type]?.color || "#475569")
+        .attr("stroke-width", 0.8);
+
+      labelG.append("text")
+        .attr("text-anchor", "middle")
+        .attr("dy", "0.32em")
+        .attr("font-size", "9px")
+        .attr("font-weight", "600")
+        .attr("fill", d => {
+          const col = OBS_TYPES[d.type]?.color;
+          return col === "#92400e" ? "#fbbf24" : (col || "#e2e8f0");
+        })
+        .text(d => d.label);
+
+      // 3. Render Entity Nodes
+      renderNodeElements(g, visibleNodes, true);
+    }
+
+    function computeEdgePath(edge) {
+      const s = nodeById.get(edge.sourceId);
+      const t = nodeById.get(edge.targetId);
+      if (!s || !t) return "";
+
+      // Same-column vertical transfer (e.g., NCCF -> NDBC or ERDDAP -> NDBC or NWS TG -> NCEP/NCO)
+      if (s.stage === t.stage) {
+        const dir = s.y < t.y ? 1 : -1;
+        const x1 = s.x + (dir > 0 ? -18 : 18);
+        const y1 = s.y + (dir > 0 ? s.boxH / 2 : -s.boxH / 2);
+        const x2 = t.x + (dir > 0 ? -18 : 18);
+        const y2 = t.y + (dir > 0 ? -t.boxH / 2 : t.boxH / 2);
+        const ctrlX = x1 + (dir > 0 ? -24 : 24);
+        const midY = (y1 + y2) / 2;
+        return `M ${x1} ${y1} Q ${ctrlX} ${midY}, ${x2} ${y2}`;
+      }
+
+      // Cross-column left-to-right Bezier curve
+      const x1 = s.x + s.boxW / 2;
+      const y1 = s.y;
+      const x2 = t.x - t.boxW / 2 - 2;
+      const y2 = t.y;
+      const dx = Math.abs(x2 - x1);
+      const tension = Math.min(dx * 0.48, 120);
+
+      // Slight vertical arc if skipping columns (e.g. ERDDAP -> Products)
+      const colSkip = Math.abs(t.stage - s.stage);
+      const arcOffset = colSkip > 1 ? -22 * (colSkip - 1) : 0;
+
+      return `M ${x1} ${y1} C ${x1 + tension} ${y1 + arcOffset}, ${x2 - tension} ${y2 + arcOffset}, ${x2} ${y2}`;
+    }
+
+    function getEdgeMidpoint(edge) {
+      const s = nodeById.get(edge.sourceId);
+      const t = nodeById.get(edge.targetId);
+      if (!s || !t) return { x: 0, y: 0 };
+      if (s.stage === t.stage) {
+        const dir = s.y < t.y ? 1 : -1;
+        return {
+          x: s.x + (dir > 0 ? -34 : 34),
+          y: (s.y + t.y) / 2
+        };
+      }
+      const colSkip = Math.abs(t.stage - s.stage);
+      const arcOffset = colSkip > 1 ? -14 * (colSkip - 1) : 0;
+      return {
+        x: (s.x + t.x) / 2,
+        y: (s.y + t.y) / 2 + arcOffset - 6
+      };
+    }
+
+    function renderForceLayout(g, visibleNodes, visibleEdges) {
+      const width = 1400;
+      const height = 900;
+
+      // Clone edge objects so D3 forceLink mutates safely without breaking sourceId/targetId
+      const simLinks = visibleEdges.map(e => ({
+        ...e,
+        source: e.sourceId,
+        target: e.targetId
+      }));
+
+      // Initialize positions loosely along stage X-axis for clean left-to-right flow
+      visibleNodes.forEach(n => {
+        n.x = 120 + (n.stage - 1) * 170 + (Math.random() - 0.5) * 40;
+        n.y = height / 2 + (Math.random() - 0.5) * 400;
+        n.boxW = 132;
+        n.boxH = 30;
+      });
+
+      const edgeGroup = g.append("g").attr("class", "kg-edges");
+      const linkSelection = edgeGroup.selectAll("g.edge-item")
+        .data(simLinks, d => d.id)
+        .enter()
+        .append("g")
+        .attr("class", "edge-item kg-link")
+        .attr("data-source", d => d.sourceId)
+        .attr("data-target", d => d.targetId);
+
+      const paths = linkSelection.append("path")
+        .attr("fill", "none")
+        .attr("stroke", d => OBS_TYPES[d.type]?.color || "#64748b")
+        .attr("stroke-width", 1.8)
+        .attr("stroke-opacity", 0.75)
+        .attr("marker-end", d => `url(#arrow-${d.type})`);
+
+      const nodeSelection = renderNodeElements(g, visibleNodes, false);
+
+      // Add drag behavior in Force mode
+      nodeSelection.call(
+        d3.drag()
+          .on("start", (event, d) => {
+            if (!event.active) simulation.alphaTarget(0.3).restart();
+            d.fx = d.x;
+            d.fy = d.y;
+          })
+          .on("drag", (event, d) => {
+            d.fx = event.x;
+            d.fy = event.y;
+          })
+          .on("end", (event, d) => {
+            if (!event.active) simulation.alphaTarget(0);
+            d.fx = null;
+            d.fy = null;
+          })
+      );
+
+      const simulation = d3.forceSimulation(visibleNodes)
+        .force("link", d3.forceLink(simLinks).id(d => d.id).distance(125).strength(0.35))
+        .force("charge", d3.forceManyBody().strength(-260))
+        .force("x", d3.forceX(d => 100 + (d.stage - 1) * 185).strength(0.55))
+        .force("y", d3.forceY(height / 2).strength(0.08))
+        .force("collide", d3.forceCollide(38))
+        .on("tick", () => {
+          paths.attr("d", d => {
+            const dx = d.target.x - d.source.x;
+            const dy = d.target.y - d.source.y;
+            const dr = Math.sqrt(dx * dx + dy * dy) * 1.6;
+            return `M${d.source.x},${d.source.y}A${dr},${dr} 0 0,1 ${d.target.x},${d.target.y}`;
+          });
+          nodeSelection.attr("transform", d => `translate(${d.x}, ${d.y})`);
+        });
+
+      state.simulation = simulation;
+    }
+
+    function renderNodeElements(g, visibleNodes, isStaticPosition) {
+      const nodeGroup = g.append("g").attr("class", "kg-nodes");
+      const nodeSel = nodeGroup.selectAll("g.kg-node")
+        .data(visibleNodes, d => d.id)
+        .enter()
+        .append("g")
+        .attr("class", "kg-node")
+        .attr("id", d => `node-g-${d.id}`)
+        .attr("transform", d => `translate(${d.x || 0}, ${d.y || 0})`)
+        .on("click", (event, d) => {
+          event.stopPropagation();
+          selectNode(d.id);
+        })
+        .on("mouseenter", (event, d) => showTooltip(event, d))
+        .on("mousemove", (event) => moveTooltip(event))
+        .on("mouseleave", () => hideTooltip());
+
+      // Diagnostic pulse ring (shown when Gaps or Blocked Models overlay is active)
+      nodeSel.append("rect")
+        .attr("class", "diagnostic-ring hidden")
+        .attr("x", d => -d.boxW / 2 - 5)
+        .attr("y", d => -d.boxH / 2 - 5)
+        .attr("width", d => d.boxW + 10)
+        .attr("height", d => d.boxH + 10)
+        .attr("rx", 9)
+        .attr("fill", "none")
+        .attr("stroke", d => d.hasQuestion ? "#f59e0b" : "#f43f5e")
+        .attr("stroke-width", 2.5);
+
+      // Node main card background
+      nodeSel.append("rect")
+        .attr("class", "node-box")
+        .attr("x", d => -d.boxW / 2)
+        .attr("y", d => -d.boxH / 2)
+        .attr("width", d => d.boxW)
+        .attr("height", d => d.boxH)
+        .attr("rx", 6)
+        .attr("fill", d => getNodeFillColor(d))
+        .attr("stroke", d => getNodeStrokeColor(d))
+        .attr("stroke-width", d => (d.borderColor || d.modelStatus) ? 2 : 1.2);
+
+      // Node text label
+      nodeSel.append("text")
+        .attr("text-anchor", "middle")
+        .attr("dy", "0.34em")
+        .attr("font-size", d => d.stage === 3 ? "10px" : "10.5px")
+        .attr("font-weight", "600")
+        .attr("fill", d => getNodeTextColor(d))
+        .text(d => truncateText(d.label, 22));
+
+      // Red "?" badge for nodes flagged with uncertainty/gaps in the diagram
+      const questionNodes = nodeSel.filter(d => Boolean(d.hasQuestion));
+      const qBadge = questionNodes.append("g")
+        .attr("transform", d => `translate(${d.boxW / 2 - 2}, ${-d.boxH / 2 + 2})`);
+
+      qBadge.append("circle")
+        .attr("r", 8)
+        .attr("fill", "#dc2626")
+        .attr("stroke", "#ffffff")
+        .attr("stroke-width", 1.2);
+
+      qBadge.append("text")
+        .attr("text-anchor", "middle")
+        .attr("dy", "0.35em")
+        .attr("fill", "#ffffff")
+        .attr("font-size", "10px")
+        .attr("font-weight", "800")
+        .text("?");
+
+      return nodeSel;
+    }
+
+    function getNodeFillColor(node) {
+      if (node.modelStatus === "yellow") return "#fef08a";
+      if (node.modelStatus === "red") return "#fecaca";
+      if (node.stage === 3) return "#cbd5e1";
+      if (node.stage === 8) return "#e9d5ff";
+      return "#e2e8f0";
+    }
+
+    function getNodeStrokeColor(node) {
+      if (node.modelStatus === "yellow") return "#ca8a04";
+      if (node.modelStatus === "red") return "#dc2626";
+      if (node.borderColor) return node.borderColor;
+      if (node.stage === 4 || node.stage === 5 || node.stage === 6) return "#1e40af";
+      return "#475569";
+    }
+
+    function getNodeTextColor(node) {
+      if (node.modelStatus === "red") return "#7f1d1d";
+      if (node.modelStatus === "yellow") return "#713f12";
+      return "#0f172a";
+    }
+
+    function truncateText(str, maxLen) {
+      return str.length > maxLen ? str.slice(0, maxLen - 1) + "…" : str;
+    }
+
+    // =========================================================================
+    // 5. SELECTION, LINEAGE HIGHLIGHTING, DIAGNOSTICS & SEARCH
+    // =========================================================================
+    function selectNode(nodeId) {
+      state.selectedNodeId = nodeId;
+      applySelectionAndSearchHighlights();
+      openInspector(nodeId);
+    }
+
+    function clearSelection() {
+      state.selectedNodeId = null;
+      applySelectionAndSearchHighlights();
+      document.getElementById("selection-banner").classList.add("hidden");
+      document.getElementById("inspector-empty").classList.remove("hidden");
+      document.getElementById("inspector-content").classList.add("hidden");
+    }
+
+    function applySelectionAndSearchHighlights() {
+      if (!state.gMain) return;
+
+      const selectedId = state.selectedNodeId;
+      const query = state.searchQuery.trim().toLowerCase();
+
+      // Determine connected upstream & downstream neighbors if a node is selected
+      const connectedNodeIds = new Set();
+      const connectedEdgeIds = new Set();
+
+      if (selectedId) {
+        connectedNodeIds.add(selectedId);
+        EDGES.forEach(e => {
+          if (!state.activeObsTypes.has(e.type)) return;
+          if (e.sourceId === selectedId) {
+            connectedNodeIds.add(e.targetId);
+            connectedEdgeIds.add(e.id);
+          }
+          if (e.targetId === selectedId) {
+            connectedNodeIds.add(e.sourceId);
+            connectedEdgeIds.add(e.id);
+          }
+        });
+
+        // Update floating top banner
+        const node = nodeById.get(selectedId);
+        const inCount = EDGES.filter(e => e.targetId === selectedId && state.activeObsTypes.has(e.type)).length;
+        const outCount = EDGES.filter(e => e.sourceId === selectedId && state.activeObsTypes.has(e.type)).length;
+        document.getElementById("selection-banner-name").textContent = node ? node.label : selectedId;
+        document.getElementById("selection-banner-stats").textContent = `${inCount} incoming / ${outCount} outgoing`;
+        document.getElementById("selection-banner").classList.remove("hidden");
+      } else {
+        document.getElementById("selection-banner").classList.add("hidden");
+      }
+
+      // Style nodes
+      state.gMain.selectAll("g.kg-node").each(function(d) {
+        const el = d3.select(this);
+        const matchesSearch = !query || d.label.toLowerCase().includes(query) || d.desc.toLowerCase().includes(query);
+        const isDiagTarget =
+          (state.highlightGaps && d.hasQuestion) ||
+          (state.highlightBlockedModels && d.modelStatus === "red");
+
+        // Diagnostic ring toggle
+        el.select(".diagnostic-ring")
+          .classed("hidden", !isDiagTarget)
+          .classed("pulse-ring", isDiagTarget);
+
+        let opacity = 1;
+        if (selectedId) {
+          opacity = connectedNodeIds.has(d.id) ? 1 : 0.14;
+        } else if (query) {
+          opacity = matchesSearch ? 1 : 0.16;
+        } else if (state.highlightGaps || state.highlightBlockedModels) {
+          opacity = isDiagTarget ? 1 : 0.25;
+        }
+
+        el.style("opacity", opacity);
+
+        // Highlight border on selected node
+        el.select(".node-box")
+          .attr("stroke", d.id === selectedId ? "#38bdf8" : getNodeStrokeColor(d))
+          .attr("stroke-width", d.id === selectedId ? 3.5 : ((d.borderColor || d.modelStatus) ? 2 : 1.2));
+      });
+
+      // Style edges
+      state.gMain.selectAll("g.edge-item").each(function(d) {
+        const el = d3.select(this);
+        const isConnected = selectedId && connectedEdgeIds.has(d.id);
+        let opacity = d.type === "structural" ? 0.55 : 0.85;
+
+        if (selectedId) {
+          opacity = isConnected ? 1 : 0.05;
+        } else if (query || state.highlightGaps || state.highlightBlockedModels) {
+          opacity = 0.15;
+        }
+
+        el.style("opacity", opacity);
+        el.select("path")
+          .attr("stroke-width", isConnected ? 3.2 : (d.type === "structural" ? 1.25 : 2));
+      });
+    }
+
+    function openInspector(nodeId) {
+      const node = nodeById.get(nodeId);
+      if (!node) return;
+
+      const stage = stageById.get(node.stage);
+      document.getElementById("inspector-empty").classList.add("hidden");
+      document.getElementById("inspector-content").classList.remove("hidden");
+
+      // Open right drawer on mobile/tablet
+      document.getElementById("right-inspector").classList.remove("translate-x-full");
+
+      const stageBadge = document.getElementById("insp-stage-badge");
+      stageBadge.textContent = stage ? stage.short : `Stage ${node.stage}`;
+      stageBadge.style.backgroundColor = `${stage.headerColor}33`;
+      stageBadge.style.color = "#f8fafc";
+      stageBadge.style.borderColor = stage.headerColor;
+
+      const subBadge = document.getElementById("insp-subgroup-badge");
+      if (node.subgroup) {
+        subBadge.textContent = node.subgroup;
+        subBadge.classList.remove("hidden");
+      } else {
+        subBadge.classList.add("hidden");
+      }
+
+      document.getElementById("insp-title").textContent = node.label;
+      document.getElementById("insp-uri").textContent = `ioos:${node.id}`;
+      document.getElementById("insp-desc").textContent = node.desc;
+
+      // Status / Warning Box (? gap or Model assimilation status)
+      const statusBox = document.getElementById("insp-status-box");
+      const statusTitle = document.getElementById("insp-status-title");
+      const statusDesc = document.getElementById("insp-status-desc");
+
+      if (node.hasQuestion) {
+        statusBox.className = "p-3 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-200 text-xs space-y-1";
+        statusTitle.innerHTML = `<span class="px-1.5 py-0.2 rounded bg-rose-600 text-white font-bold text-[10px]">?</span> Architectural Gap / Uncertainty Flagged`;
+        statusDesc.textContent = node.questionNote;
+        statusBox.classList.remove("hidden");
+      } else if (node.modelStatus === "red") {
+        statusBox.className = "p-3 rounded-xl border border-rose-500/40 bg-rose-500/10 text-rose-200 text-xs space-y-1";
+        statusTitle.textContent = "Model Assimilation Status: Red (Obs Not Reaching)";
+        statusDesc.textContent = "Target ocean/wave observations from upstream hubs are currently not reaching this operational model.";
+        statusBox.classList.remove("hidden");
+      } else if (node.modelStatus === "yellow") {
+        statusBox.className = "p-3 rounded-xl border border-yellow-500/40 bg-yellow-500/10 text-yellow-200 text-xs space-y-1";
+        statusTitle.textContent = "Model Assimilation Status: Yellow (Partial Obs Reaching)";
+        statusDesc.textContent = "Some real-time observation streams (e.g., via NCEP Data Tanks / GTS) are successfully reaching this model.";
+        statusBox.classList.remove("hidden");
+      } else {
+        statusBox.classList.add("hidden");
+      }
+
+      // Incoming Triples
+      const incoming = EDGES.filter(e => e.targetId === nodeId);
+      document.getElementById("insp-in-count").textContent = incoming.length;
+      const inList = document.getElementById("insp-in-list");
+      inList.innerHTML = incoming.length === 0
+        ? `<div class="text-xs text-slate-500 italic py-1">Origin node (no upstream inputs in diagram)</div>`
+        : incoming.map(e => renderTripleCard(e, "in")).join("");
+
+      // Outgoing Triples
+      const outgoing = EDGES.filter(e => e.sourceId === nodeId);
+      document.getElementById("insp-out-count").textContent = outgoing.length;
+      const outList = document.getElementById("insp-out-list");
+      outList.innerHTML = outgoing.length === 0
+        ? `<div class="text-xs text-slate-500 italic py-1">Terminal product (no downstream outputs)</div>`
+        : outgoing.map(e => renderTripleCard(e, "out")).join("");
+    }
+
+    function renderTripleCard(edge, direction) {
+      const otherId = direction === "in" ? edge.sourceId : edge.targetId;
+      const otherNode = nodeById.get(otherId);
+      const obsMeta = OBS_TYPES[edge.type] || OBS_TYPES.structural;
+      const predText = edge.label ? `${edge.predicate} ("${edge.label}")` : edge.predicate;
+
+      return `
+        <button onclick="selectNode('${otherId}')"
+          class="w-full text-left p-2.5 rounded-xl bg-slate-950/90 hover:bg-slate-800/90 border border-slate-800 hover:border-sky-500/50 transition-all group">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-slate-100 group-hover:text-sky-300 truncate">
+              ${otherNode ? otherNode.label : otherId}
+            </span>
+            <span class="px-1.5 py-0.5 rounded text-[9px] font-semibold shrink-0 text-white" style="background-color: ${obsMeta.color}">
+              ${obsMeta.label}
+            </span>
+          </div>
+          <div class="text-[11px] font-mono text-slate-400 mt-1 truncate">
+            ${direction === "in" ? `—[${predText}]→ this` : `this —[${predText}]→`}
+          </div>
+        </button>
+      `;
+    }
+
+    // =========================================================================
+    // 6. FILTER & CONTROL HANDLERS
+    // =========================================================================
+    function toggleObsType(typeId) {
+      if (state.activeObsTypes.has(typeId)) {
+        state.activeObsTypes.delete(typeId);
+      } else {
+        state.activeObsTypes.add(typeId);
+      }
+      buildObsTypeLegend();
+      renderGraph();
+      if (state.selectedNodeId) openInspector(state.selectedNodeId);
+    }
+
+    function setAllObsTypes(enable) {
+      if (enable) {
+        state.activeObsTypes = new Set(Object.keys(OBS_TYPES));
+      } else {
+        state.activeObsTypes.clear();
+      }
+      buildObsTypeLegend();
+      renderGraph();
+    }
+
+    function toggleStageFilter(stageId) {
+      if (state.activeStages.has(stageId)) {
+        if (state.activeStages.size > 1) {
+          state.activeStages.delete(stageId);
+        } else {
+          showToast("At least one architectural stage must remain visible.");
+          return;
+        }
+      } else {
+        state.activeStages.add(stageId);
+      }
+      buildStageFilters();
+      renderGraph();
+    }
+
+    function resetStageFilter() {
+      state.activeStages = new Set(STAGES.map(s => s.id));
+      buildStageFilters();
+      renderGraph();
+    }
+
+    function handleSearch(val) {
+      state.searchQuery = val;
+      document.getElementById("clear-search-btn").classList.toggle("hidden", !val);
+      applySelectionAndSearchHighlights();
+    }
+
+    function clearSearch() {
+      state.searchQuery = "";
+      const input = document.getElementById("node-search-input");
+      input.value = "";
+      document.getElementById("clear-search-btn").classList.add("hidden");
+      applySelectionAndSearchHighlights();
+    }
+
+    function toggleDiagnostic(mode) {
+      if (mode === "gaps") {
+        state.highlightGaps = !state.highlightGaps;
+        const btn = document.getElementById("toggle-gaps-btn");
+        const badge = document.getElementById("badge-gaps");
+        badge.textContent = state.highlightGaps ? "ON" : "OFF";
+        badge.className = state.highlightGaps
+          ? "px-1.5 py-0.5 rounded text-[10px] font-mono bg-amber-500 text-slate-950 font-bold"
+          : "px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-800 text-slate-400";
+        btn.classList.toggle("border-amber-500", state.highlightGaps);
+      } else if (mode === "blockedModels") {
+        state.highlightBlockedModels = !state.highlightBlockedModels;
+        const btn = document.getElementById("toggle-blocked-models-btn");
+        const badge = document.getElementById("badge-blocked");
+        badge.textContent = state.highlightBlockedModels ? "ON" : "OFF";
+        badge.className = state.highlightBlockedModels
+          ? "px-1.5 py-0.5 rounded text-[10px] font-mono bg-rose-500 text-white font-bold"
+          : "px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-800 text-slate-400";
+        btn.classList.toggle("border-rose-500", state.highlightBlockedModels);
+      }
+      applySelectionAndSearchHighlights();
+    }
+
+    function toggleEdgeLabels() {
+      state.showEdgeLabels = !state.showEdgeLabels;
+      const btn = document.getElementById("toggle-edge-labels-btn");
+      btn.textContent = `Edge Labels: ${state.showEdgeLabels ? "ON" : "OFF"}`;
+      btn.className = state.showEdgeLabels
+        ? "px-2.5 py-1 rounded-lg bg-slate-800 text-sky-300 text-xs font-medium transition-colors"
+        : "px-2.5 py-1 rounded-lg bg-slate-800/50 text-slate-400 text-xs font-medium transition-colors";
+
+      if (state.gMain) {
+        state.gMain.selectAll(".edge-label-group")
+          .style("display", state.showEdgeLabels ? "block" : "none");
+      }
+    }
+
+    function setGraphLayout(layout) {
+      state.layout = layout;
+      const isHier = layout === "hierarchical";
+
+      document.getElementById("btn-layout-hierarchical").className = isHier
+        ? "px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-700 text-sky-300 shadow-sm transition-all"
+        : "px-2.5 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-200 transition-all";
+      document.getElementById("btn-layout-force").className = !isHier
+        ? "px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-700 text-sky-300 shadow-sm transition-all"
+        : "px-2.5 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-200 transition-all";
+
+      renderGraph();
+      setTimeout(() => fitGraphToScreen(true), 80);
+    }
+
+    function resetAllFilters() {
+      state.activeObsTypes = new Set(Object.keys(OBS_TYPES));
+      state.activeStages = new Set(STAGES.map(s => s.id));
+      state.highlightGaps = false;
+      state.highlightBlockedModels = false;
+      clearSearch();
+      clearSelection();
+
+      document.getElementById("badge-gaps").textContent = "OFF";
+      document.getElementById("badge-gaps").className = "px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-800 text-slate-400";
+      document.getElementById("toggle-gaps-btn").classList.remove("border-amber-500");
+
+      document.getElementById("badge-blocked").textContent = "OFF";
+      document.getElementById("badge-blocked").className = "px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-800 text-slate-400";
+      document.getElementById("toggle-blocked-models-btn").classList.remove("border-rose-500");
+
+      buildObsTypeLegend();
+      buildStageFilters();
+      renderGraph();
+      fitGraphToScreen(true);
+      showToast("Filters and view reset.");
+    }
+
+    // Zoom helpers
+    function zoomBy(factor) {
+      if (!state.svgSelection || !state.zoomBehavior) return;
+      state.svgSelection.transition().duration(250).call(state.zoomBehavior.scaleBy, factor);
+    }
+
+    function fitGraphToScreen(animate = true) {
+      if (!state.svgSelection || !state.gMain || !state.zoomBehavior) return;
+      const svgNode = state.svgSelection.node();
+      const bbox = state.gMain.node().getBBox();
+      if (!bbox || bbox.width === 0 || bbox.height === 0) return;
+
+      const fullWidth = svgNode.clientWidth || 1000;
+      const fullHeight = svgNode.clientHeight || 700;
+      const scale = Math.min(0.94 * (fullWidth / bbox.width), 0.94 * (fullHeight / bbox.height), 1.15);
+      const tx = (fullWidth - bbox.width * scale) / 2 - bbox.x * scale;
+      const ty = (fullHeight - bbox.height * scale) / 2 - bbox.y * scale;
+
+      const transform = d3.zoomIdentity.translate(tx, ty).scale(scale);
+      if (animate) {
+        state.svgSelection.transition().duration(450).call(state.zoomBehavior.transform, transform);
+      } else {
+        state.svgSelection.call(state.zoomBehavior.transform, transform);
+      }
+    }
+
+    // =========================================================================
+    // 7. TOOLTIP & RESPONSIVE DRAWER CONTROLS
+    // =========================================================================
+    function showTooltip(event, node) {
+      const tooltip = document.getElementById("hover-tooltip");
+      const stage = stageById.get(node.stage);
+      const inCount = EDGES.filter(e => e.targetId === node.id).length;
+      const outCount = EDGES.filter(e => e.sourceId === node.id).length;
+
+      document.getElementById("tooltip-title").textContent = node.label + (node.hasQuestion ? " (?)" : "");
+      document.getElementById("tooltip-sub").textContent = stage ? stage.name : "";
+      document.getElementById("tooltip-meta").textContent = `Inputs: ${inCount} | Outputs: ${outCount}`;
+
+      tooltip.classList.remove("hidden");
+      moveTooltip(event);
+    }
+
+    function moveTooltip(event) {
+      const tooltip = document.getElementById("hover-tooltip");
+      tooltip.style.left = `${Math.min(event.clientX + 14, window.innerWidth - 260)}px`;
+      tooltip.style.top = `${Math.min(event.clientY + 14, window.innerHeight - 90)}px`;
+    }
+
+    function hideTooltip() {
+      document.getElementById("hover-tooltip").classList.add("hidden");
+    }
+
+    function toggleLeftSidebar() {
+      document.getElementById("left-sidebar").classList.toggle("-translate-x-full");
+    }
+
+    function closeInspectorMobile() {
+      document.getElementById("right-inspector").classList.add("translate-x-full");
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById("toast-msg");
+      document.getElementById("toast-text").textContent = msg;
+      toast.classList.remove("hidden");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => toast.classList.add("hidden"), 2800);
+    }
+
+    // =========================================================================
+    // 8. TRIPLES EXPLORER, JSON-LD & CSV EXPORT
+    // =========================================================================
+    function switchMainView(viewName) {
+      state.view = viewName;
+      const isGraph = viewName === "graph";
+
+      document.getElementById("view-graph").classList.toggle("hidden", !isGraph);
+      document.getElementById("view-triples").classList.toggle("hidden", isGraph);
+      document.getElementById("layout-switcher").classList.toggle("md:flex", isGraph);
+
+      document.getElementById("tab-graph-btn").className = isGraph
+        ? "px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-sky-600 text-white shadow-sm flex items-center gap-1.5"
+        : "px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-300 hover:text-white flex items-center gap-1.5";
+
+      document.getElementById("tab-triples-btn").className = !isGraph
+        ? "px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-sky-600 text-white shadow-sm flex items-center gap-1.5"
+        : "px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-300 hover:text-white flex items-center gap-1.5";
+
+      if (isGraph) {
+        renderGraph();
+      } else {
+        renderTriplesTable();
+      }
+    }
+
+    function populateTripleTypeDropdown() {
+      const select = document.getElementById("triple-type-filter");
+      Object.values(OBS_TYPES).forEach(t => {
+        const opt = document.createElement("option");
+        opt.value = t.id;
+        opt.textContent = t.label;
+        select.appendChild(opt);
+      });
+    }
+
+    function renderTriplesTable() {
+      const query = (document.getElementById("triple-search-input")?.value || "").toLowerCase();
+      const typeFilter = document.getElementById("triple-type-filter")?.value || "ALL";
+
+      const filtered = EDGES.filter(e => {
+        if (typeFilter !== "ALL" && e.type !== typeFilter) return false;
+        if (!query) return true;
+        const sLabel = (nodeById.get(e.sourceId)?.label || "").toLowerCase();
+        const tLabel = (nodeById.get(e.targetId)?.label || "").toLowerCase();
+        const pred = `${e.predicate} ${e.label || ""}`.toLowerCase();
+        const obsLabel = (OBS_TYPES[e.type]?.label || "").toLowerCase();
+        return sLabel.includes(query) || tLabel.includes(query) || pred.includes(query) || obsLabel.includes(query);
+      });
+
+      document.getElementById("triples-showing-label").textContent = `Showing ${filtered.length} of ${EDGES.length} triples`;
+
+      const tbody = document.getElementById("triples-table-body");
+      tbody.innerHTML = filtered.map(e => {
+        const sNode = nodeById.get(e.sourceId);
+        const tNode = nodeById.get(e.targetId);
+        const obs = OBS_TYPES[e.type] || OBS_TYPES.structural;
+        return `
+          <tr class="hover:bg-slate-900/80 transition-colors">
+            <td class="py-2.5 px-4 font-medium text-slate-100">
+              <button onclick="jumpToNodeFromTable('${e.sourceId}')" class="hover:text-sky-400 text-left">
+                ${sNode ? sNode.label : e.sourceId}
+              </button>
+            </td>
+            <td class="py-2.5 px-3 font-mono text-[11px] text-sky-300">
+              —[${e.predicate}${e.label ? ` : "${e.label}"` : ""}]→
+            </td>
+            <td class="py-2.5 px-4 font-medium text-slate-100">
+              <button onclick="jumpToNodeFromTable('${e.targetId}')" class="hover:text-sky-400 text-left">
+                ${tNode ? tNode.label : e.targetId}
+              </button>
+            </td>
+            <td class="py-2.5 px-3">
+              <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold text-white"
+                style="background-color: ${obs.color}">
+                ${obs.label}
+              </span>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function jumpToNodeFromTable(nodeId) {
+      switchMainView("graph");
+      selectNode(nodeId);
+    }
+
+    function buildJSONLDObject() {
+      return {
+        "@context": {
+          "ioos": "https://ioos.noaa.gov/ontology/dataflow#",
+          "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
+          "schema": "https://schema.org/",
+          "stage": "ioos:architecturalStage",
+          "observationStreamType": "ioos:observationStreamType",
+          "uncertaintyFlag": "ioos:hasUncertaintyGap",
+          "modelAssimilationStatus": "ioos:modelAssimilationStatus"
+        },
+        "@id": "ioos:OceanObservationDataFlowKnowledgeGraph",
+        "@type": "schema:Dataset",
+        "schema:name": "IOOS / NOAA End-to-End Ocean Observation Data Flow Knowledge Graph",
+        "entities": NODES.map(n => ({
+          "@id": `ioos:${n.id}`,
+          "rdfs:label": n.label,
+          "stage": stageById.get(n.stage)?.name,
+          ...(n.subgroup ? { "ioos:subgroup": n.subgroup } : {}),
+          ...(n.hasQuestion ? { "uncertaintyFlag": true, "ioos:gapNote": n.questionNote } : {}),
+          ...(n.modelStatus ? { "modelAssimilationStatus": n.modelStatus === "yellow" ? "Some obs reaching" : "Obs not reaching" } : {}),
+          "schema:description": n.desc
+        })),
+        "triples": EDGES.map(e => ({
+          "subject": `ioos:${e.sourceId}`,
+          "predicate": `ioos:${e.predicate}`,
+          "object": `ioos:${e.targetId}`,
+          "observationStreamType": OBS_TYPES[e.type]?.label || e.type,
+          ...(e.label ? { "rdfs:label": e.label } : {})
+        }))
+      };
+    }
+
+    function updateJSONLDPreview() {
+      const obj = buildJSONLDObject();
+      const preview = {
+        "@context": obj["@context"],
+        "@id": obj["@id"],
+        "summary": {
+          "totalEntities": obj.entities.length,
+          "totalTriples": obj.triples.length
+        },
+        "sampleEntities": obj.entities.slice(0, 4),
+        "sampleTriples": obj.triples.slice(0, 6)
+      };
+      document.getElementById("jsonld-preview-box").textContent = JSON.stringify(preview, null, 2);
+    }
+
+    function exportJSONLD() {
+      const dataStr = JSON.stringify(buildJSONLDObject(), null, 2);
+      const blob = new Blob([dataStr], { type: "application/ld+json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "ocean_observation_knowledge_graph.jsonld";
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("Downloaded ocean_observation_knowledge_graph.jsonld");
+    }
+
+    function exportCSV() {
+      const rows = [["Subject_ID", "Subject_Label", "Subject_Stage", "Predicate", "Edge_Label", "Object_ID", "Object_Label", "Object_Stage", "Observation_Type"]];
+      EDGES.forEach(e => {
+        const s = nodeById.get(e.sourceId);
+        const t = nodeById.get(e.targetId);
+        rows.push([
+          e.sourceId,
+          `"${(s?.label || "").replace(/"/g, '""')}"`,
+          `"${stageById.get(s?.stage)?.name || ""}"`,
+          e.predicate,
+          `"${(e.label || "").replace(/"/g, '""')}"`,
+          e.targetId,
+          `"${(t?.label || "").replace(/"/g, '""')}"`,
+          `"${stageById.get(t?.stage)?.name || ""}"`,
+          `"${OBS_TYPES[e.type]?.label || e.type}"`
+        ]);
+      });
+      const csvContent = rows.map(r => r.join(",")).join("\n");
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "ocean_observation_triples.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("Exported ocean_observation_triples.csv");
+    }
+
+    function copyJSONLDToClipboard() {
+      const text = JSON.stringify(buildJSONLDObject(), null, 2);
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand("copy");
+      document.body.removeChild(textarea);
+      showToast("Full JSON-LD copied to clipboard!");
+    }
+  </script>
+</body>
+</html>
