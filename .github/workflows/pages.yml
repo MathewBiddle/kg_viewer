@@ -15,12 +15,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: lambdasistemi/graph-browser/validate-action@v0.4.1
+      - uses: lambdasistemi/graph-browser/validate-action@v1.1.3
         with:
-          version: v0.4.1
-      - uses: lambdasistemi/graph-browser/build-action@v0.4.1
+          version: v1.1.3
+      - uses: lambdasistemi/graph-browser/build-action@v1.1.3
         with:
-          version: v0.4.1
+          version: v1.1.3
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site
